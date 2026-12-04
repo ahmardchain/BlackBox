@@ -8,6 +8,8 @@ import { SaucerSwapV2, configFromEnv } from "../src/chains/hedera/saucerswap.js"
 import { hcsClient, createTopic, submitMessage, hashscanTopic, hashscanSdkTx } from "../src/chains/hedera/hcs.js";
 import { cycle, approve, loadState, saveState, newState, recordManual, type KeeperDeps } from "../src/keeper/hedera.js";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { approvalMessage, verifyApproval } from "../src/keeper/approvals.js";
 import { llmFromEnv } from "../src/engine/llm.js";
 import { DEFAULT_GUARDRAILS, type Guardrails } from "../src/engine/decide.js";
 import { fileURLToPath } from "node:url";
@@ -52,6 +54,77 @@ function report(r: any) {
   if (r.status === "awaiting-approval") console.log(`  -> approve with: npm run keeper -- approve ${r.stored.id}`);
 }
 
+// cycles and approvals never run at the same time
+let chain: Promise<unknown> = Promise.resolve();
+function serial<T>(fn: () => Promise<T>): Promise<T> {
+  const p = chain.then(fn, fn);
+  chain = p.catch(() => {});
+  return p;
+}
+
+/** Public, auditable config: owner, pool, guardrails and LLM backend go to the HCS topic (again only when they change). */
+async function postConfig() {
+  const st = loadState(statePath);
+  if (!st?.topicId) return;
+  const cfg = { p: "rangekeeper/1", kind: "config", agent: st.agent, chain: "hedera-testnet", owner: { accountId: acct.accountId, evm: ss.me },
+    pool: st.poolId, pos: st.positions[st.positions.length - 1], guardrails, llm: llmFromEnv()?.model ?? "none (rules only)",
+    approvals: "owner wallet signature (EIP-191) verified by the keeper, or the owner CLI" };
+  const key = JSON.stringify({ ...cfg, pos: undefined });
+  if (st.lastConfig === key) return;
+  const r = await submitMessage(client, st.topicId, JSON.stringify({ ...cfg, t: new Date().toISOString() }));
+  st.lastConfig = key;
+  saveState(statePath, st);
+  console.log(`config posted to HCS #${r.sequence}: ${hashscanSdkTx(r.txId)}`);
+}
+
+function pendingInfo() {
+  const st = loadState(statePath);
+  const s = st?.pending ? st.decisions[st.pending] : undefined;
+  if (!st || !s) return null;
+  const c = s.decision.candidates.find((x) => x.action === s.choice.action)!;
+  const fields = { decisionId: s.id, action: s.choice.action, tokenSN: s.tokenSN.toString(), agent: st.agent, topicId: st.topicId ?? "" };
+  return { ...fields, at: s.at, expiresAt: s.at + 600, reason: s.choice.reason, source: s.choice.source,
+    costUsd: c.costUsd, netUsd: c.netBenefitUsd, newRange: c.range ? [c.range.tickLower, c.range.tickUpper] : null, message: approvalMessage(fields) };
+}
+
+/**
+ * Control endpoint for the dashboard. Read-only status, plus POST /approve, which acts ONLY on a wallet signature that
+ * recovers the owner's address over the exact approval text for the pending decision.
+ */
+function serveControl(port: number) {
+  const origin = process.env.RK_DASHBOARD_ORIGIN ?? "*";
+  createServer(async (req, res) => {
+    const send = (code: number, body: unknown) => {
+      res.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": origin, "access-control-allow-headers": "content-type", "access-control-allow-methods": "GET,POST,OPTIONS" });
+      res.end(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
+    };
+    try {
+      if (req.method === "OPTIONS") return send(204, {});
+      if (req.method === "GET" && req.url === "/status") {
+        const st = loadState(statePath);
+        return send(200, { agent: st?.agent, topicId: st?.topicId, poolId: st?.poolId, positions: st?.positions, owner: { accountId: acct.accountId, evm: ss.me },
+          guardrails, llm: llmFromEnv()?.model ?? null, pending: pendingInfo(), now: Date.now() / 1000 });
+      }
+      if (req.method === "POST" && req.url === "/approve") {
+        let body = "";
+        for await (const ch of req) { body += ch; if (body.length > 10_000) return send(413, { error: "too large" }); }
+        const { decisionId, signature } = JSON.parse(body || "{}");
+        const p = pendingInfo();
+        if (!p || p.decisionId !== decisionId) return send(409, { error: `decision ${decisionId} is not awaiting approval` });
+        if (Date.now() / 1000 > p.expiresAt) return send(410, { error: "this request expired; the keeper will ask again on its next cycle if the move is still worth it" });
+        let signer: string;
+        try { signer = verifyApproval(p, String(signature ?? ""), ss.me); } catch (e: any) { return send(403, { error: e.message }); }
+        console.log(`\napproval for ${decisionId} signed by owner ${signer}`);
+        const r: any = await serial(() => approve(deps(), decisionId, `owner ${signer} (wallet signature)`));
+        for (const s of r.exec?.steps ?? []) console.log(`  tx: ${s.name}: ${s.hashscan}`);
+        if (r.hcs) console.log(`  HCS #${r.hcs.sequence}: ${hashscanSdkTx(r.hcs.txId)}`);
+        return send(r.status === "executed" ? 200 : 500, { status: r.status, error: r.error, steps: r.exec?.steps ?? [], hcs: r.hcs ? { sequence: r.hcs.sequence, link: hashscanSdkTx(r.hcs.txId) } : null });
+      }
+      send(404, { error: "not found" });
+    } catch (e: any) { send(500, { error: String(e?.message ?? e).slice(0, 300) }); }
+  }).listen(port, () => console.log(`control endpoint on http://localhost:${port} (GET /status, POST /approve with an owner signature)`));
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === "adopt") {
   const tokenSN = args[0];
@@ -70,8 +143,10 @@ if (cmd === "adopt") {
   report(await cycle(deps()));
 } else if (cmd === "loop") {
   const every = Number(args[0] ?? 60) * 1000;
+  await postConfig();
+  serveControl(Number(process.env.RK_CONTROL_PORT ?? 8787));
   for (;;) {
-    try { report(await cycle(deps())); } catch (e: any) { console.error(`cycle failed: ${e.message}`); }
+    try { report(await serial(() => cycle(deps()))); } catch (e: any) { console.error(`cycle failed: ${e.message}`); }
     await new Promise((r) => setTimeout(r, every));
   }
 } else if (cmd === "approve") {

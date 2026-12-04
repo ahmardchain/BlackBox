@@ -84,7 +84,7 @@ export class GuardrailPolicy extends AbstractPolicy {
 // ---------- HCS decision record ----------
 
 export interface LogRecord {
-  p: string; agent: string; chain: string; t: string; pos: string;
+  p: string; id: string; agent: string; chain: string; t: string; pos: string;
   status: "held" | "executed" | "awaiting-approval" | "blocked" | "failed";
   act: string; by: "llm" | "rules"; allowed: string[];
   why: string;
@@ -100,7 +100,7 @@ export function buildRecord(s: StoredDecision, agent: string, status: LogRecord[
   const d = s.decision;
   const c = d.candidates.find((x) => x.action === s.choice.action) ?? d.chosen;
   return {
-    p: PROTOCOL, agent, chain: "hedera-testnet", t: new Date(s.at * 1000).toISOString(), pos: s.tokenSN.toString(),
+    p: PROTOCOL, id: s.id, agent, chain: "hedera-testnet", t: new Date(s.at * 1000).toISOString(), pos: s.tokenSN.toString(),
     status, act: s.choice.action, by: s.choice.source, allowed: d.allowed,
     why: s.choice.reason,
     n: {

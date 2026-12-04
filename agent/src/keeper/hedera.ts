@@ -22,6 +22,7 @@ export interface KeeperState {
   decisions: Record<string, StoredDecision>;
   pending?: string;                    // decision id awaiting owner approval
   lastLogged?: { action: string; status: string; at: number };
+  lastConfig?: string;                 // the config record last posted to HCS (re-posted only when it changes)
 }
 
 // bigint-safe JSON
