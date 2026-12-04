@@ -44,7 +44,7 @@ function report(r: any) {
   const d = r.stored.decision;
   console.log(`\n[${new Date(r.stored.at * 1000).toISOString()}] decision ${r.stored.id}: ${r.stored.choice.action} -> ${r.status}${r.error ? ` (${r.error})` : ""}`);
   console.log(`  price tick ${r.snapshot.tick}, range [${r.stored.range}], position $${d.positionValueUsd.toFixed(2)}; allowed: ${d.allowed.join(", ")}`);
-  console.log(`  ${r.stored.choice.source === "llm" ? "Claude" : "rules"}: ${r.stored.choice.reason}`);
+  console.log(`  ${r.stored.choice.source === "llm" ? `LLM (${r.stored.choice.model})` : "rules"}: ${r.stored.choice.reason}`);
   if (r.stored.choice.fallbackReason) console.log(`  (rules used: ${r.stored.choice.fallbackReason})`);
   console.log(`  score: ${r.score.sentence}`);
   for (const s of r.exec?.steps ?? []) console.log(`  tx: ${s.name}: ${s.hashscan}`);

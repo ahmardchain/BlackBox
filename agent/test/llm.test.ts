@@ -46,6 +46,7 @@ describe("LLM chooser", () => {
     expect(c.reason).not.toContain("2.37");
     expect(c.reason).toContain("Engine figures");
     expect(c.fallbackReason).toContain("numbers");
+    expect(c.reason).toMatch(/fees minus cost [+-]\$\d+\.\d\d, price-move effect [+-]\$\d+\.\d\d/);
   });
 
   it("never consults the LLM on a forced stop-loss or a single allowed action", async () => {

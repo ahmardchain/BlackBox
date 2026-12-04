@@ -22,11 +22,19 @@ Your job: pick ONE action from the "allowed" list and explain WHY in one or two 
 Rules:
 - Only choose an action listed in "allowed". Never invent an action.
 - Write NO numbers, amounts, percentages or prices in "reason" (no digits, no "$"). The exact numbers are appended to your sentence automatically from the engine.
+- Each candidate's net benefit vs doing nothing splits into fee_gain_vs_hold_usd (extra fees minus cost) and price_effect_vs_hold_usd (how the new position is expected to fare as the price moves). Only say fees outweigh the cost if fee_gain_vs_hold_usd is positive; otherwise credit the price effect.
 - Prefer the engine's pick unless the inputs clearly show it is worse (for example its net benefit barely clears the minimum while a calmer option is close).
 - No jargon: say "price left your range" not "out of range tick", "fees" not "yield".`;
 
+/** Split a candidate's net benefit vs HOLD into fees-minus-cost and the price-scenario effect. */
+export function breakdown(c: Candidate, hold?: Candidate) {
+  const feeGain = c.expectedFeesUsd - (hold?.expectedFeesUsd ?? 0) - c.costUsd;
+  return { feeGain, priceEffect: c.netBenefitUsd - feeGain };
+}
+
 function compact(d: Decision) {
   const r = (x: number, k = 2) => Number(x.toFixed(k));
+  const hold = d.candidates.find((x) => x.action === "HOLD");
   return {
     engine_pick: d.action,
     allowed: d.allowed,
@@ -43,6 +51,7 @@ function compact(d: Decision) {
     candidates: d.candidates.map((c) => ({
       action: c.action, trigger: c.why,
       expected_fees_usd: r(c.expectedFeesUsd), cost_usd: r(c.costUsd), net_benefit_vs_hold_usd: r(c.netBenefitUsd),
+      ...(c.action === "HOLD" ? {} : { fee_gain_vs_hold_usd: r(breakdown(c, hold).feeGain), price_effect_vs_hold_usd: r(breakdown(c, hold).priceEffect) }),
       needs_owner_approval: c.needsApproval, blocked_by: c.blockedBy,
       ...(c.range ? { new_range: { price_lower: r(c.range.priceLower, 6), price_upper: r(c.range.priceUpper, 6) } } : {}),
       ...(c.exitTo ? { exit_to: c.exitTo } : {}),
@@ -84,11 +93,13 @@ export function anthropicCall(client = new Anthropic(), model = LLM_MODEL): LlmC
 
 const usd = (x: number) => "$" + Math.abs(x).toFixed(2);
 /** Deterministic figures for the chosen candidate (from the engine, never from the LLM). */
-export function numbersLine(c: Candidate, hours: number): string {
+const sgn = (x: number) => (x >= 0 ? "+" : "-") + usd(x);
+export function numbersLine(c: Candidate, hours: number, hold?: Candidate): string {
   if (c.action === "HOLD") return `Engine figures: expected fees ${usd(c.expectedFeesUsd)} over the next ${hours}h, no cost.`;
   const fees = c.action === "EXIT" ? "" : `expected fees ${usd(c.expectedFeesUsd)}, `;
-  const sign = c.netBenefitUsd >= 0 ? "+" : "-";
-  return `Engine figures: cost ${usd(c.costUsd)}, ${fees}expected ${sign}${usd(c.netBenefitUsd)} vs doing nothing over the next ${hours}h.`;
+  const b = breakdown(c, hold);
+  return `Engine figures: cost ${usd(c.costUsd)}, ${fees}expected ${sgn(c.netBenefitUsd)} vs doing nothing over the next ${hours}h ` +
+    `(fees minus cost ${sgn(b.feeGain)}, price-move effect ${sgn(b.priceEffect)}).`;
 }
 
 /** Pick the final action. Never returns an action outside decision.allowed. */
@@ -116,7 +127,7 @@ export async function choose(d: Decision, call: LlmCall | null, model = call?.mo
   const words = usable ? text : `${action} because ${c.why}.`;
   const sep = /[.!?]$/.test(words) ? " " : ". ";
   return {
-    action, reason: words + sep + numbersLine(c, d.inputs.horizonHours), source: "llm", model,
+    action, reason: words + sep + numbersLine(c, d.inputs.horizonHours, d.candidates.find((x) => x.action === "HOLD")), source: "llm", model,
     ...(usable ? {} : { fallbackReason: "LLM text contained numbers; engine wording used, LLM action kept" }),
   };
 }
