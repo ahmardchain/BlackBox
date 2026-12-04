@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "keeper": "tsx --env-file=../.env scripts/keeper.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

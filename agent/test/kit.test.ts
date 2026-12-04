@@ -11,7 +11,7 @@ const outAbove = (askAboveUsd = 10_000) =>
 function setup(stored: StoredDecision, now = stored.at) {
   const calls: string[] = [];
   const fakeResult: ExecResult = { action: "RECENTER", steps: [{ name: "withdraw", tx: "0xaaa", hashscan: "h", gasHbar: 1 }, { name: "mint", tx: "0xbbb", hashscan: "h", gasHbar: 1 }],
-    withdrawn: { amount0: 1n, amount1: 2n }, deposited: { amount0: 1n, amount1: 2n, liquidity: 3n, tokenSN: 999n, tickLower: 0, tickUpper: 60 }, gasHbar: 2 };
+    withdrawn: { amount0: 1n, amount1: 2n }, principal: { amount0: 1n, amount1: 2n }, deposited: { amount0: 1n, amount1: 2n, liquidity: 3n, tokenSN: 999n, tickLower: 0, tickUpper: 60 }, gasHbar: 2 };
   const executor: any = { moveRange: async (...a: any[]) => { calls.push("move:" + a.slice(0, 4).join(",")); return fakeResult; }, exit: async () => { calls.push("exit"); return fakeResult; } };
   const tool = new ExecuteDecisionTool({ executor, exec: { poolId: "0.0.1", pair: PAIR }, lookup: (id) => (id === stored.id ? stored : undefined) });
   const logged: string[] = [];

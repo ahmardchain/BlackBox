@@ -1,0 +1,60 @@
+{
+  "kind": "manual executor integration test (NOT an agent decision)",
+  "when": "2026-12-04T22:08:51.782Z",
+  "poolId": "0.0.9283328",
+  "from": "516",
+  "fromRange": [
+    39060,
+    39360
+  ],
+  "toRange": [
+    39120,
+    39420
+  ],
+  "tickAtStart": 39247,
+  "result": {
+    "action": "RECENTER",
+    "steps": [
+      {
+        "name": "withdraw position #516 (decrease all liquidity + collect fees)",
+        "tx": "0xd3a1c851254a0a71d071db41db86449e7ab09f2a8ab0cfb6e18fb0feca3f0d5b",
+        "hashscan": "https://hashscan.io/testnet/transaction/0xd3a1c851254a0a71d071db41db86449e7ab09f2a8ab0cfb6e18fb0feca3f0d5b",
+        "gasHbar": 1.7773344
+      },
+      {
+        "name": "swap HBAR -> USDC to the new ratio",
+        "tx": "0x4c0a18a9ef18a0d0a0b475ff3fa3f60b1465cc6917b2ecf5874f4bf70e44242a",
+        "hashscan": "https://hashscan.io/testnet/transaction/0x4c0a18a9ef18a0d0a0b475ff3fa3f60b1465cc6917b2ecf5874f4bf70e44242a",
+        "gasHbar": 0.3543786
+      },
+      {
+        "name": "mint new position #519 in [39120, 39420)",
+        "tx": "0x0201b6605a8e29364cb9a9d3ef442ee9e79779b353464447f403ec838a2d7209",
+        "hashscan": "https://hashscan.io/testnet/transaction/0x0201b6605a8e29364cb9a9d3ef442ee9e79779b353464447f403ec838a2d7209",
+        "gasHbar": 1.2779496
+      }
+    ],
+    "swapped": {
+      "tokenIn": 1,
+      "amountIn": "131155324",
+      "amountOut": "2582245"
+    },
+    "withdrawn": {
+      "amount0": "4828314",
+      "amount1": "407203839"
+    },
+    "principal": {
+      "amount0": "4805247",
+      "amount1": "406014673"
+    },
+    "deposited": {
+      "amount0": "7065540",
+      "amount1": "276048515",
+      "liquidity": "5961099783",
+      "tokenSN": "519",
+      "tickLower": 39120,
+      "tickUpper": 39420
+    },
+    "gasHbar": 3.4096626
+  }
+}

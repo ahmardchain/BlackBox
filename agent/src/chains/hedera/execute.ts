@@ -12,6 +12,7 @@ const EVENTS = new ethers.Interface([
   "event Collect(uint256 indexed tokenId, address recipient, uint256 amount0, uint256 amount1)",
   "event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)",
   "event IncreaseLiquidity(uint256 indexed tokenId, uint128 liquidity, uint256 amount0, uint256 amount1)",
+  "event DecreaseLiquidity(uint256 indexed tokenId, uint128 liquidity, uint256 amount0, uint256 amount1)",
 ]);
 
 export interface Step { name: string; tx: string; hashscan: string; gasHbar: number }
@@ -19,6 +20,7 @@ export interface ExecResult {
   action: "RECENTER" | "WIDEN" | "EXIT";
   steps: Step[];
   withdrawn: { amount0: bigint; amount1: bigint };   // principal + fees collected from the old position (raw units)
+  principal: { amount0: bigint; amount1: bigint };   // of which principal (DecreaseLiquidity); the rest is fees
   deposited?: { amount0: bigint; amount1: bigint; liquidity: bigint; tokenSN: bigint; tickLower: number; tickUpper: number };
   swapped?: { tokenIn: 0 | 1; amountIn: bigint; amountOut: bigint };
   gasHbar: number;
@@ -32,7 +34,7 @@ export interface ExecOpts {
   log?: (msg: string) => void;
 }
 
-function parse(rcpt: ethers.TransactionReceipt, name: "Collect" | "Swap" | "IncreaseLiquidity") {
+function parse(rcpt: ethers.TransactionReceipt, name: "Collect" | "Swap" | "IncreaseLiquidity" | "DecreaseLiquidity") {
   const topic = EVENTS.getEvent(name)!.topicHash;
   return rcpt.logs.filter((l) => l.topics[0] === topic).map((l) => EVENTS.parseLog({ topics: [...l.topics], data: l.data })!.args);
 }
@@ -54,7 +56,8 @@ export class HederaExecutor {
     steps.push(this.step(`withdraw position #${tokenSN} (decrease all liquidity + collect fees)`, rcpt));
     let amount0 = 0n, amount1 = 0n;
     for (const c of parse(rcpt, "Collect")) { amount0 += c.amount0 as bigint; amount1 += c.amount1 as bigint; }
-    return { pos, amount0, amount1 };
+    const dec = parse(rcpt, "DecreaseLiquidity")[0];
+    return { pos, amount0, amount1, principal: { amount0: (dec?.amount0 as bigint) ?? 0n, amount1: (dec?.amount1 as bigint) ?? 0n } };
   }
 
   /** Swap `amountIn` of token `side` for the other token through this pool, with a pool-price min-out. */
@@ -121,7 +124,7 @@ export class HederaExecutor {
     const inc = parse(m.rcpt, "IncreaseLiquidity")[0];
     return {
       action, steps, swapped,
-      withdrawn: { amount0: w.amount0, amount1: w.amount1 },
+      withdrawn: { amount0: w.amount0, amount1: w.amount1 }, principal: w.principal,
       deposited: { amount0: inc.amount0 as bigint, amount1: inc.amount1 as bigint, liquidity: inc.liquidity as bigint, tokenSN: m.tokenSN, tickLower, tickUpper },
       gasHbar: steps.reduce((s, x) => s + x.gasHbar, 0),
     };
@@ -138,6 +141,6 @@ export class HederaExecutor {
       const out = await this.swap(from, amountIn, o, steps);
       swapped = { tokenIn: from, amountIn, amountOut: out };
     }
-    return { action: "EXIT", steps, swapped, withdrawn: { amount0: w.amount0, amount1: w.amount1 }, gasHbar: steps.reduce((s, x) => s + x.gasHbar, 0) };
+    return { action: "EXIT", steps, swapped, withdrawn: { amount0: w.amount0, amount1: w.amount1 }, principal: w.principal, gasHbar: steps.reduce((s, x) => s + x.gasHbar, 0) };
   }
 }

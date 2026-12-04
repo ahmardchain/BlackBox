@@ -106,7 +106,7 @@ export function buildRecord(s: StoredDecision, agent: string, status: LogRecord[
     n: {
       valueUsd: r2(d.positionValueUsd), netUsd: r2(c.netBenefitUsd), feesUsd: r2(c.expectedFeesUsd), costUsd: r2(c.costUsd),
       tick: s.tick, range: s.range,
-      ...(c.range ? { newRange: [c.range.tickLower, c.range.tickUpper] as [number, number] } : {}),
+      ...(c.range && c.action !== "HOLD" ? { newRange: [c.range.tickLower, c.range.tickUpper] as [number, number] } : {}),
     },
     src: { price: d.inputs.priceSource, volume: d.inputs.volumeSource, gas: d.inputs.costSource },
     ...(s.approvedBy ? { approvedBy: s.approvedBy } : {}),
