@@ -28,7 +28,7 @@ const pool = await ss.poolState(POOL_ID);
 log("pool", POOL_ID, pool);
 const usdc = idToEvm(USDC_ID);
 let usdcBal = await ss.balanceOf(usdc);
-if (usdcBal < 2_000_000n) {
+if (usdcBal < 2_000_000n && !process.env.SPIKE_SN) {
   step("swap 8 HBAR -> USDC", await ss.swapHbarForToken(usdc, pool.fee, 8n * 100_000_000n));
   usdcBal = await ss.balanceOf(usdc);
 }
@@ -37,19 +37,27 @@ log("USDC balance", Number(usdcBal) / 1e6);
 const s = pool.tickSpacing;
 const base = Math.floor(pool.tick / s) * s;
 const tickLower = base - WIDTH * s, tickUpper = base + (WIDTH + 1) * s;
-const minted = await ss.mintWithHbar({ token0: pool.token0, token1: pool.token1, fee: pool.fee, tickLower, tickUpper,
-  amount0: usdcBal, amount1: HBAR_IN_POSITION });
-step("mint position", minted.rcpt, { tokenSN: minted.tokenSN, tickLower, tickUpper, mintFeeTinybar: minted.mintFeeTinybar });
-const sn = minted.tokenSN!;
+let sn: bigint;
+if (process.env.SPIKE_SN) {
+  // resume: position was minted in an earlier run (tx recorded in RESUME_MINT_TX)
+  sn = BigInt(process.env.SPIKE_SN);
+  const h = process.env.RESUME_MINT_TX;
+  step("mint position (earlier run)", h ? { hash: h } : undefined, { tokenSN: sn });
+} else {
+  const minted = await ss.mintWithHbar({ token0: pool.token0, token1: pool.token1, fee: pool.fee, tickLower, tickUpper,
+    amount0: usdcBal, amount1: HBAR_IN_POSITION });
+  step("mint position", minted.rcpt, { tokenSN: minted.tokenSN, tickLower, tickUpper, mintFeeTinybar: minted.mintFeeTinybar });
+  sn = minted.tokenSN!;
+}
 
 const pos = await ss.position(sn);
 step("read position back (NPM.positions)", undefined, { position: pos });
 const apiPos = await (await fetch(`https://test-api.saucerswap.finance/v2/nfts/${acct.accountId}/positions`)).json().catch(() => null);
 step("read position back (SaucerSwap API)", undefined, { apiCount: Array.isArray(apiPos) ? apiPos.length : apiPos });
 
-step("collect fees", await ss.collectAll(sn, usdc));
+step("collect fees", await ss.collectAll(sn));
 const half = pos.liquidity / 2n;
-step("decrease 50% liquidity + collect", await ss.decreaseAndCollect(sn, half, usdc), { liquidityRemoved: half });
+step("decrease 50% liquidity + collect", await ss.decreaseAndCollect(sn, half), { liquidityRemoved: half });
 step("position after decrease", undefined, { position: await ss.position(sn) });
 
 save("s1-saucerswap.json", { when: new Date().toISOString(), account: acct.accountId, evm: ss.me, poolId: POOL_ID,

@@ -189,30 +189,41 @@ export class SaucerSwapV2 {
       liquidity: r.liquidity as bigint, tokensOwed0: r.tokensOwed0 as bigint, tokensOwed1: r.tokensOwed1 as bigint };
   }
 
-  /** Collect all owed tokens to the owner; WHBAR is unwrapped to native HBAR, the other token swept. */
-  async collectAll(tokenSN: bigint, otherToken: string) {
+  /**
+   * Collect calls that pay everything to the owner. The NPM may not be associated with the non-HBAR token
+   * (it isn't for testnet USDC 0.0.5449), so "collect to the manager, then sweep" fails with
+   * TOKEN_NOT_ASSOCIATED_TO_ACCOUNT. Instead: collect the non-HBAR side straight to the owner, and the WHBAR side to
+   * the NPM, which unwraps it to native HBAR for the owner (so the owner never needs a WHBAR association).
+   */
+  private async collectCalls(tokenSN: bigint): Promise<string[]> {
     const i = this.npm.interface;
     const MAX = (1n << 128n) - 1n;
-    const data = [
-      i.encodeFunctionData("collect", [{ tokenSN, recipient: ethers.ZeroAddress, amount0Max: MAX, amount1Max: MAX }]),
+    const pos = await this.position(tokenSN);
+    const whbar = idToEvm(this.cfg.whbarTokenId).toLowerCase();
+    const npmAddr = await this.npm.getAddress();
+    const hbarIs0 = pos.token0.toLowerCase() === whbar, hbarIs1 = pos.token1.toLowerCase() === whbar;
+    if (!hbarIs0 && !hbarIs1) return [i.encodeFunctionData("collect", [{ tokenSN, recipient: this.me, amount0Max: MAX, amount1Max: MAX }])];
+    return [
+      i.encodeFunctionData("collect", [{ tokenSN, recipient: this.me, amount0Max: hbarIs0 ? 0 : MAX, amount1Max: hbarIs1 ? 0 : MAX }]),
+      i.encodeFunctionData("collect", [{ tokenSN, recipient: npmAddr, amount0Max: hbarIs0 ? MAX : 0, amount1Max: hbarIs1 ? MAX : 0 }]),
       i.encodeFunctionData("unwrapWHBAR", [0, this.me]),
-      i.encodeFunctionData("sweepToken", [otherToken, 0, this.me]),
     ];
+  }
+
+  /** Collect all fees owed to the owner (HBAR side arrives as native HBAR). */
+  async collectAll(tokenSN: bigint) {
+    const data = await this.collectCalls(tokenSN);
     return this.send(this.npm.multicall(data, { gasLimit: await this.gas(this.npm, "multicall", [data], 0n, 600_000) }), "collect");
   }
 
   /** Decrease liquidity, then collect principal + fees to the owner in one multicall. */
-  async decreaseAndCollect(tokenSN: bigint, liquidity: bigint, otherToken: string) {
-    const i = this.npm.interface;
-    const MAX = (1n << 128n) - 1n;
+  async decreaseAndCollect(tokenSN: bigint, liquidity: bigint) {
     const deadline = Math.floor(Date.now() / 1000) + 600;
     const data = [
-      i.encodeFunctionData("decreaseLiquidity", [{ tokenSN, liquidity, amount0Min: 0, amount1Min: 0, deadline }]),
-      i.encodeFunctionData("collect", [{ tokenSN, recipient: ethers.ZeroAddress, amount0Max: MAX, amount1Max: MAX }]),
-      i.encodeFunctionData("unwrapWHBAR", [0, this.me]),
-      i.encodeFunctionData("sweepToken", [otherToken, 0, this.me]),
+      this.npm.interface.encodeFunctionData("decreaseLiquidity", [{ tokenSN, liquidity, amount0Min: 0, amount1Min: 0, deadline }]),
+      ...(await this.collectCalls(tokenSN)),
     ];
-    return this.send(this.npm.multicall(data, { gasLimit: await this.gas(this.npm, "multicall", [data], 0n, 800_000) }), "decrease liquidity + collect");
+    return this.send(this.npm.multicall(data, { gasLimit: await this.gas(this.npm, "multicall", [data], 0n, 900_000) }), "decrease liquidity + collect");
   }
 
   /** Gas limit = relay estimate +25% (Hedera bills >=80% of the limit, so don't over-provision); fallback if estimation fails. */

@@ -1,0 +1,68 @@
+{
+  "when": "2026-12-04T21:41:16.550Z",
+  "account": "0.0.11735189",
+  "evm": "0x2C49c9bB7162c42E57Dcf3F3E72e75B808b7dd33",
+  "poolId": "0.0.9283328",
+  "contracts": {
+    "npm": "0.0.1308184",
+    "router": "0.0.1414040",
+    "factory": "0.0.1197038",
+    "lpNft": "0.0.1310436"
+  },
+  "tokenSN": "516",
+  "steps": [
+    {
+      "name": "already associated 0.0.5449"
+    },
+    {
+      "name": "already associated 0.0.1310436"
+    },
+    {
+      "name": "mint position (earlier run)",
+      "tx": "0x7e81015c9188c7e492502834a122dc27e2662df7c40e4f7707bd77eda304da34",
+      "hashscan": "https://hashscan.io/testnet/transaction/0x7e81015c9188c7e492502834a122dc27e2662df7c40e4f7707bd77eda304da34",
+      "tokenSN": "516"
+    },
+    {
+      "name": "read position back (NPM.positions)",
+      "position": {
+        "token0": "0x0000000000000000000000000000000000001549",
+        "token1": "0x0000000000000000000000000000000000003aD2",
+        "fee": 3000,
+        "tickLower": 39060,
+        "tickUpper": 39360,
+        "liquidity": "12216117908",
+        "tokensOwed0": "0",
+        "tokensOwed1": "0"
+      }
+    },
+    {
+      "name": "read position back (SaucerSwap API)",
+      "apiCount": 0
+    },
+    {
+      "name": "collect fees",
+      "tx": "0x7e7a630dd8fbfd5629696f23932603bf8b9ff82577db8dc166acd1ac9443c959",
+      "hashscan": "https://hashscan.io/testnet/transaction/0x7e7a630dd8fbfd5629696f23932603bf8b9ff82577db8dc166acd1ac9443c959"
+    },
+    {
+      "name": "decrease 50% liquidity + collect",
+      "tx": "0xf9ff5357e97a9759260a35516a9921179fe4e42510ac0186a9893caa7f1e79f7",
+      "hashscan": "https://hashscan.io/testnet/transaction/0xf9ff5357e97a9759260a35516a9921179fe4e42510ac0186a9893caa7f1e79f7",
+      "liquidityRemoved": "6108058954"
+    },
+    {
+      "name": "position after decrease",
+      "position": {
+        "token0": "0x0000000000000000000000000000000000001549",
+        "token1": "0x0000000000000000000000000000000000003aD2",
+        "fee": 3000,
+        "tickLower": 39060,
+        "tickUpper": 39360,
+        "liquidity": "6108058954",
+        "tokensOwed0": "0",
+        "tokensOwed1": "0"
+      }
+    }
+  ]
+}

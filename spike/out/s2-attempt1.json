@@ -1,0 +1,57 @@
+{
+  "when": "2026-12-04T21:42:10.021Z",
+  "poolId": "0.0.9283328",
+  "tokenSN": "516",
+  "range": [
+    39060,
+    39360
+  ],
+  "outOfRange": false,
+  "swaps": [
+    {
+      "tickBefore": 39244
+    },
+    {
+      "dir": "HBAR->USDC",
+      "hbar": 10,
+      "tx": "0x6fff643ecf5d2ec1ceb688e28f56cbce381d35400e914570e35d4e0deee8e194",
+      "hashscan": "https://hashscan.io/testnet/transaction/0x6fff643ecf5d2ec1ceb688e28f56cbce381d35400e914570e35d4e0deee8e194",
+      "tickAfter": 39265
+    },
+    {
+      "dir": "HBAR->USDC",
+      "hbar": 10,
+      "tx": "0xbf597c45c6d866937a53e0424a3801122ce3d738cc421f872bdc477612f14253",
+      "hashscan": "https://hashscan.io/testnet/transaction/0xbf597c45c6d866937a53e0424a3801122ce3d738cc421f872bdc477612f14253",
+      "tickAfter": 39286
+    },
+    {
+      "dir": "HBAR->USDC",
+      "hbar": 10,
+      "tx": "0xc7891b7772df5179c4c2f7843991a539ea5dec73e81d068848651b9a61e37158",
+      "hashscan": "https://hashscan.io/testnet/transaction/0xc7891b7772df5179c4c2f7843991a539ea5dec73e81d068848651b9a61e37158",
+      "tickAfter": 39307
+    },
+    {
+      "dir": "HBAR->USDC",
+      "hbar": 10,
+      "tx": "0xe688cea2533f59a516c5f8a4e23a832f78ba3514e8d98982274e42e38a71b4c6",
+      "hashscan": "https://hashscan.io/testnet/transaction/0xe688cea2533f59a516c5f8a4e23a832f78ba3514e8d98982274e42e38a71b4c6",
+      "tickAfter": 39327
+    },
+    {
+      "dir": "HBAR->USDC",
+      "hbar": 10,
+      "tx": "0x6ce8d75dc6fd0978f264cae6058d2bc4cf2956a00999f61e8029f8ebdf6b1f20",
+      "hashscan": "https://hashscan.io/testnet/transaction/0x6ce8d75dc6fd0978f264cae6058d2bc4cf2956a00999f61e8029f8ebdf6b1f20",
+      "tickAfter": 39347
+    },
+    {
+      "dir": "USDC->HBAR",
+      "usdc": 97.94111,
+      "tx": "0x7bb19fb104d30dd9ef445df107e72f84bef413452c92bf1b6d8924c0e1e064a1",
+      "hashscan": "https://hashscan.io/testnet/transaction/0x7bb19fb104d30dd9ef445df107e72f84bef413452c92bf1b6d8924c0e1e064a1",
+      "tickAfter": 39245
+    }
+  ]
+}

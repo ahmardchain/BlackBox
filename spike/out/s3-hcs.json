@@ -1,0 +1,14 @@
+{
+  "when": "2026-12-04T21:41:29.502Z",
+  "topicId": "0.0.11735264",
+  "createTx": "0.0.11735189@1796420476.880435444",
+  "hashscanTopic": "https://hashscan.io/testnet/topic/0.0.11735264",
+  "submitTx": "0.0.11735189@1796420480.985626969",
+  "submitHashscan": "https://hashscan.io/testnet/transaction/0.0.11735189-1796420480-985626969",
+  "sequence": 1,
+  "readBack": {
+    "sequence": 1,
+    "consensusTimestamp": "1796420486.523152104",
+    "text": "{\"v\":1,\"kind\":\"decision\",\"keeper\":\"spike\",\"chain\":\"hedera-testnet\",\"pool\":\"0.0.9283328\",\"tokenSN\":\"516\",\"action\":\"HOLD\",\"reason\":\"Spike test message: price is inside the range, so moving would only cost gas and earn nothing extra.\",\"at\":\"2026-12-04T21:41:25.566Z\"}"
+  }
+}
