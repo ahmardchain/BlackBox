@@ -14,7 +14,8 @@ describe("LLM chooser", () => {
     let seenSchema: any;
     const call: LlmCall = async (_s, user, schema) => { seenSchema = schema; expect(JSON.parse(user).allowed).toEqual(d.allowed); return JSON.stringify({ action: "HOLD", reason: "Wait." }); };
     const c = await choose(d, call);
-    expect(c).toMatchObject({ action: "HOLD", source: "llm", reason: "Wait." });
+    expect(c).toMatchObject({ action: "HOLD", source: "llm" });
+    expect(c.reason).toMatch(/^Wait\. Engine figures: expected fees \$\d+\.\d\d/);
     expect(seenSchema.properties.action.enum).toEqual(d.allowed);
   });
 
@@ -35,6 +36,16 @@ describe("LLM chooser", () => {
     const junk = await choose(d, async () => "not json");
     expect(junk.source).toBe("rules");
     expect((await choose(d, null)).fallbackReason).toBe("no LLM configured");
+  });
+
+  it("discards LLM text that contains numbers (could mislabel a figure) but keeps its allowed action", async () => {
+    const d = outAbove();
+    const c = await choose(d, fixed({ action: "RECENTER", reason: "It earns $2.37 in fees." }));
+    expect(c.source).toBe("llm");
+    expect(c.action).toBe("RECENTER");
+    expect(c.reason).not.toContain("2.37");
+    expect(c.reason).toContain("Engine figures");
+    expect(c.fallbackReason).toContain("numbers");
   });
 
   it("never consults the LLM on a forced stop-loss or a single allowed action", async () => {

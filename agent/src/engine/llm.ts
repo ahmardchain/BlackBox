@@ -1,7 +1,7 @@
 // LLM layer: Claude may pick ONLY among the actions the deterministic engine + guardrails allowed.
 // If the model is unavailable, refuses, times out, or answers outside the allowed set, we use the rules pick.
 import Anthropic from "@anthropic-ai/sdk";
-import type { Action, Decision } from "./decide.js";
+import type { Action, Candidate, Decision } from "./decide.js";
 
 export const LLM_MODEL = "claude-opus-5-5";
 
@@ -14,14 +14,14 @@ export interface Choice {
 }
 
 /** Transport: returns the raw JSON text the model produced, or throws. Injected so tests never hit the network. */
-export type LlmCall = (system: string, user: string, schema: Record<string, unknown>) => Promise<string>;
+export type LlmCall = ((system: string, user: string, schema: Record<string, unknown>) => Promise<string>) & { model?: string };
 
 const SYSTEM = `You are Rangekeeper, a careful keeper for a concentrated-liquidity LP position.
 A deterministic engine has already computed every number and applied the owner's guardrails.
-Your job: pick ONE action from the "allowed" list and explain it in one or two short plain-English sentences for a non-expert.
+Your job: pick ONE action from the "allowed" list and explain WHY in one or two short plain-English sentences for a non-expert.
 Rules:
 - Only choose an action listed in "allowed". Never invent an action.
-- Use only numbers that appear in the input. Do not invent prices, fees, or probabilities.
+- Write NO numbers, amounts, percentages or prices in "reason" (no digits, no "$"). The exact numbers are appended to your sentence automatically from the engine.
 - Prefer the engine's pick unless the inputs clearly show it is worse (for example its net benefit barely clears the minimum while a calmer option is close).
 - No jargon: say "price left your range" not "out of range tick", "fees" not "yield".`;
 
@@ -66,7 +66,7 @@ function schemaFor(allowed: Action[]) {
 
 /** Default transport: Anthropic Messages API with structured JSON output. */
 export function anthropicCall(client = new Anthropic(), model = LLM_MODEL): LlmCall {
-  return async (system, user, schema) => {
+  return Object.assign(async (system: string, user: string, schema: Record<string, unknown>) => {
     const msg = await client.messages.create({
       model,
       max_tokens: 4000,
@@ -79,11 +79,20 @@ export function anthropicCall(client = new Anthropic(), model = LLM_MODEL): LlmC
     const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
     if (!text) throw new Error("empty model answer");
     return text;
-  };
+  }, { model });
+}
+
+const usd = (x: number) => "$" + Math.abs(x).toFixed(2);
+/** Deterministic figures for the chosen candidate (from the engine, never from the LLM). */
+export function numbersLine(c: Candidate, hours: number): string {
+  if (c.action === "HOLD") return `Engine figures: expected fees ${usd(c.expectedFeesUsd)} over the next ${hours}h, no cost.`;
+  const fees = c.action === "EXIT" ? "" : `expected fees ${usd(c.expectedFeesUsd)}, `;
+  const sign = c.netBenefitUsd >= 0 ? "+" : "-";
+  return `Engine figures: cost ${usd(c.costUsd)}, ${fees}expected ${sign}${usd(c.netBenefitUsd)} vs doing nothing over the next ${hours}h.`;
 }
 
 /** Pick the final action. Never returns an action outside decision.allowed. */
-export async function choose(d: Decision, call: LlmCall | null, model = LLM_MODEL): Promise<Choice> {
+export async function choose(d: Decision, call: LlmCall | null, model = call?.model ?? LLM_MODEL): Promise<Choice> {
   const rules = (why: string): Choice => ({ action: d.action, reason: d.summary, source: "rules", fallbackReason: why });
   if (d.forced) return rules(`forced by guardrail (${d.forced}); LLM not consulted`);
   if (d.allowed.length <= 1) return rules("only one action allowed; LLM not consulted");
@@ -99,12 +108,54 @@ export async function choose(d: Decision, call: LlmCall | null, model = LLM_MODE
   try { parsed = JSON.parse(raw); } catch { return rules("LLM answer was not valid JSON"); }
   const action = parsed.action as Action;
   if (!d.allowed.includes(action)) return rules(`LLM chose "${String(parsed.action)}", which is not allowed`);
-  const reason = typeof parsed.reason === "string" && parsed.reason.trim() ? parsed.reason.trim() : d.summary;
-  return { action, reason, source: "llm", model };
+  // The LLM supplies words, never numbers: any digit or "$" in its text is discarded (it could mislabel a figure),
+  // and the figures are appended from the engine's own candidate.
+  const text = typeof parsed.reason === "string" ? parsed.reason.trim() : "";
+  const c = d.candidates.find((x) => x.action === action)!;
+  const usable = text.length > 0 && !/[0-9$]/.test(text);
+  const words = usable ? text : `${action} because ${c.why}.`;
+  const sep = /[.!?]$/.test(words) ? " " : ". ";
+  return {
+    action, reason: words + sep + numbersLine(c, d.inputs.horizonHours), source: "llm", model,
+    ...(usable ? {} : { fallbackReason: "LLM text contained numbers; engine wording used, LLM action kept" }),
+  };
 }
 
-/** Build the default transport only when a credential is present; otherwise null (rules only). */
+export const GROQ_MODEL = "openai/gpt-oss-120b";
+
+/**
+ * Groq transport (free tier; OpenAI-compatible chat completions with strict JSON-schema output).
+ * The API key is injected by the network proxy in this environment, so GROQ_API_KEY may be a placeholder.
+ */
+export function groqCall(model = process.env.RK_GROQ_MODEL ?? GROQ_MODEL, apiKey = process.env.GROQ_API_KEY ?? "proxy-injected"): LlmCall {
+  return Object.assign(async (system: string, user: string, schema: Record<string, unknown>) => {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model, temperature: 0.2, max_completion_tokens: 2000,
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        response_format: { type: "json_schema", json_schema: { name: "choice", strict: true, schema } },
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const j: any = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(`Groq ${res.status}: ${j?.error?.message ?? "request failed"}`.slice(0, 200));
+    const choice = j.choices?.[0];
+    if (choice?.finish_reason === "length") throw new Error("model output cut off");
+    const text = choice?.message?.content;
+    if (!text) throw new Error("empty model answer");
+    return text as string;
+  }, { model: `groq:${model}` });
+}
+
+/**
+ * Pick the LLM backend: RK_LLM=groq (default) | anthropic | none.
+ * Whatever the backend, a failure falls back to the rules pick and is labelled as such.
+ */
 export function llmFromEnv(): LlmCall | null {
-  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) return null;
-  return anthropicCall();
+  const which = process.env.RK_LLM ?? (process.env.ANTHROPIC_API_KEY ? "anthropic" : "groq");
+  if (which === "none") return null;
+  if (which === "anthropic") return anthropicCall();
+  return groqCall();
 }
