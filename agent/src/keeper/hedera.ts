@@ -124,6 +124,13 @@ export async function cycle(d: KeeperDeps): Promise<CycleResult> {
     const hcs = due && d.hcsSubmit ? await d.hcsSubmit(encodeRecord(buildRecord(stored, st.agent, "held", { score: score.sentence }))) : undefined;
     r = { status: "held", hcs };
   } else if (cand.needsApproval) {
+    const prev = st.pending ? st.decisions[st.pending] : undefined;
+    if (prev && prev.choice.action === choice.action && snap.now - prev.at < 600) {
+      // the same request is still open: don't re-post it every cycle
+      delete st.decisions[stored.id];
+      saveState(d.statePath, st);
+      return { stored: prev, snapshot: snap, score, status: "awaiting-approval" } as CycleResult;
+    }
     st.pending = stored.id;
     const hcs = d.hcsSubmit ? await d.hcsSubmit(encodeRecord(buildRecord(stored, st.agent, "awaiting-approval", { score: score.sentence }))) : undefined;
     r = { status: "awaiting-approval", hcs };
