@@ -1,0 +1,30 @@
+{
+  "when": "2026-12-04T21:38:38.650Z",
+  "label": "rangekeeper",
+  "parent": "rangekeeper.eth",
+  "keeper": "keeper1.rangekeeper.eth",
+  "resolver": "0xD559ED9eAAe9C746e447e2b7BA97Ebae4aDC9AE2",
+  "resolverTx": "0xd8c31273060281b4f0ef587cf64078ef2c988a9b1e1012441e28a560e8cb96b4",
+  "registerTxs": {
+    "mintMockUsdc": "0xb8615a887f8fe4c11280e5d00aec1a98c9ddec27678d50e1f7787a43f2c24555",
+    "approve": "0x2e1b5fbd0886e3668318d33f07c12bf0b9b76b23a0c13e0e40f05ddd5a3f7cc4",
+    "commit": "0x6933080cc387f43252fa6958bef978fd6ec1338da52f626157a2bf72a075e87f",
+    "register": "0x324367a4b50752b1ad5afbc50a3cea2e7a8e4e70c55cc7f47294d3a785d396fe"
+  },
+  "recordsTx": "0x6ec44b92ff820b57c30929918d3646c232ecac669697b6171827e09daa3c9de3",
+  "resolved": {
+    "address": "0x5Fd947F862829B993b5C32A8C90A9587F72b3bEe",
+    "chain": "hedera-testnet",
+    "pool": "0.0.9283328",
+    "hcsTopic": null,
+    "limits": "{\"maxRebalancesPer24h\":3,\"minNetBenefitUsd\":0.5,\"askAboveUsd\":50}"
+  },
+  "contracts": {
+    "verifiableFactory": "0xda70306c98e97ece36f997a21368e53298572991",
+    "permissionedResolverImpl": "0x115eb53f0c60696633855f90b138178fb40b2b2c",
+    "ethRegistrar": "0xf633e7fc17e2bbe0d0965d18ec1821dcb754a3d3",
+    "ethRegistry": "0xd4ebcbbdf463c9c45784603db0ddd499bc44a8b4",
+    "universalResolver": "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe",
+    "mockUsdc": "0x240b0316df57887dbbe58b586508b19e633a14aa"
+  }
+}

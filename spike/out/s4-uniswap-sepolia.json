@@ -1,0 +1,65 @@
+{
+  "when": "2026-12-04T21:36:27.856Z",
+  "owner": "0x5Fd947F862829B993b5C32A8C90A9587F72b3bEe",
+  "pool": "0x6Ce0896eAE6D4BD668fDe41BB784548fb8F59b50",
+  "contracts": {
+    "chainId": 11155111,
+    "factory": "0x0227628f3F023bb0B980b67D528571c95c6DaC1c",
+    "npm": "0x1238536071E1c677A632429e3655c799b22cDA52",
+    "swapRouter02": "0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E",
+    "weth": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+    "usdc": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
+  },
+  "tokenId": "235347",
+  "steps": [
+    {
+      "name": "wrap 0.002 ETH",
+      "tx": "0xa80464033b1ff911e204dfac877d8be07d5f58252d2d6f1b280649149d2f09bb",
+      "etherscan": "https://sepolia.etherscan.io/tx/0xa80464033b1ff911e204dfac877d8be07d5f58252d2d6f1b280649149d2f09bb"
+    },
+    {
+      "name": "swap 0.001 WETH -> USDC",
+      "tx": "0xfa912ba41840753fa5cf26bd114a33c3d7b374cdec67d34e402402aecc64e26d",
+      "etherscan": "https://sepolia.etherscan.io/tx/0xfa912ba41840753fa5cf26bd114a33c3d7b374cdec67d34e402402aecc64e26d"
+    },
+    {
+      "name": "mint position",
+      "tx": "0x09e580e6822df31c4f77388b2e3133b01241493600aa84bbad995349ddb2fe53",
+      "etherscan": "https://sepolia.etherscan.io/tx/0x09e580e6822df31c4f77388b2e3133b01241493600aa84bbad995349ddb2fe53",
+      "tokenId": "235347",
+      "tickLower": 168540,
+      "tickUpper": 168840
+    },
+    {
+      "name": "read position back",
+      "position": {
+        "token0": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "token1": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "fee": 3000,
+        "tickLower": 168540,
+        "tickUpper": 168840,
+        "liquidity": "24868053884849",
+        "tokensOwed0": "0",
+        "tokensOwed1": "0"
+      }
+    },
+    {
+      "name": "decrease 50% + collect",
+      "tx": "0xc25005addbae6b025db47c132b8d7c060170c989dc0e779c8662f62a92f27c2b",
+      "etherscan": "https://sepolia.etherscan.io/tx/0xc25005addbae6b025db47c132b8d7c060170c989dc0e779c8662f62a92f27c2b"
+    },
+    {
+      "name": "position after decrease",
+      "position": {
+        "token0": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "token1": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "fee": 3000,
+        "tickLower": 168540,
+        "tickUpper": 168840,
+        "liquidity": "12434026942425",
+        "tokensOwed0": "0",
+        "tokensOwed1": "0"
+      }
+    }
+  ]
+}
