@@ -1,36 +1,49 @@
 "use client";
-// The simple dashboard: one column, centred on the agent. What it decided last and why (replayed from its HCS record),
-// where your position stands, a chat box to ask it about its records, and the recent log. Both chains share one layout.
-// Data: the keeper's HCS topic and live pool prices via /api/feed (every 15 s); open approval requests from the keeper's
-// own control endpoint when this browser can reach it (every 5 s).
+// Rangekeeper's dashboard, centred on the agent: who it is, what it decided last and why (replayed from its HCS record),
+// a chat box to question it, where the position stands, the guardrails it runs under, and its log. One layout, two chains.
+// Every figure on this page comes from the keeper's HCS records or a live pool read; nothing is simulated.
+// Data: /api/feed (HCS topic + live pool ticks) every 15 s; open approval requests from the keeper's control endpoint
+// every 5 s when this browser can reach it.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MotionConfig, motion } from "motion/react";
-import { ArrowUpRight, ExternalLink } from "lucide-react";
-import { CORBEL_STYLE } from "@/components/ui/corbel-sales-dashboard";
+import { ArrowUpRight, BadgeCheck, ExternalLink, Fingerprint, ScrollText, ShieldCheck, UserCheck } from "lucide-react";
+import { CORBEL_STYLE, Count } from "@/components/ui/corbel-sales-dashboard";
 import { KEEPER_URL, etherscan, hashscan, openRequest, tickToHbarUsd, tickToWethUsd, type DecisionRecord, type Feed } from "@/lib/feed";
 import { useMounted } from "@/lib/utils";
 import ApprovalCard, { type KeeperPending } from "../ApprovalCard";
-import { RangeGauge, StatusTag, ago, rangeAfter, usd, vsHold, when } from "../keeper/parts";
+import RangeChart from "../RangeChart";
+import { RangeGauge, STATUS, StatusTag, ago, rangeAfter, usd, vsHold, when } from "../keeper/parts";
 import AgentOrb, { type OrbState } from "./AgentOrb";
 import ThinkingTrace from "./ThinkingTrace";
 import ChatPanel from "./ChatPanel";
 
 type Chain = "hedera" | "sepolia";
 interface KeeperStatus { pending: KeeperPending | null; owner: { accountId: string; evm: string } }
-const CHAINS: Record<Chain, { label: string; dex: string; price: (t: number) => number; digits: number; asset: string; note: string }> = {
-  hedera: { label: "Hedera", dex: "SaucerSwap V2 · USDC/WHBAR", price: tickToHbarUsd, digits: 4, asset: "HBAR", note: "HBAR price in USD, from the pool" },
-  sepolia: { label: "Sepolia", dex: "Uniswap v3 · USDC/WETH", price: tickToWethUsd, digits: 0, asset: "WETH", note: "WETH at this testnet pool's own price, not the real ETH price" },
+interface ChainCfg { agent: string; pool: string; llm: string; approvals: string; seq: number; ts: string; owner: { accountId?: string; evm: string }; guardrails: { maxRebalancesPer24h: number; minNetBenefitUsd: number; maxPositionUsd: number; askAboveUsd: number; maxLossVsHoldPct: number } }
+const CHAINS: Record<Chain, { label: string; dex: string; price: (t: number) => number; digits: number; asset: string; note: string; tx: (h: string) => string; pool: (p: string) => string }> = {
+  hedera: { label: "Hedera", dex: "SaucerSwap V2 · USDC/WHBAR", price: tickToHbarUsd, digits: 4, asset: "HBAR", note: "from the pool", tx: hashscan.tx, pool: hashscan.contract },
+  sepolia: { label: "Ethereum Sepolia", dex: "Uniswap v3 · USDC/WETH 0.05%", price: tickToWethUsd, digits: 0, asset: "WETH", note: "this testnet pool's own price, not real ETH", tx: etherscan.tx, pool: etherscan.address },
 };
+const EASE = [0.16, 1, 0.3, 1] as const;
+const short = (a: string) => (a.startsWith("0x") ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
+const model = (m?: string) => (m ?? "").replace(/^groq:/, "").replace(/^openai\//, "");
 
 function Card({ children, className = "", i = 0 }: { children: React.ReactNode; className?: string; i?: number }) {
   return (
-    <motion.section className={`cb-pane rounded-[22px] p-5 sm:p-6 ${className}`} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.05 * i, ease: [0.16, 1, 0.3, 1] }}>
+    <motion.section className={`cb-pane min-w-0 rounded-[24px] p-5 sm:p-6 ${className}`} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.06 * i, ease: EASE }}>
       {children}
     </motion.section>
   );
 }
-const Label = ({ children }: { children: React.ReactNode }) => <div className="cb-faint mb-1 text-[12px] font-medium uppercase tracking-[0.08em]">{children}</div>;
+const Label = ({ children }: { children: React.ReactNode }) => <div className="cb-faint mb-1.5 text-[11.5px] font-semibold uppercase tracking-[0.09em]">{children}</div>;
+const Chip = ({ children, href }: { children: React.ReactNode; href?: string }) => {
+  const cls = "inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[12px] ring-1 ring-white/10";
+  return href ? <a href={href} target="_blank" rel="noreferrer" className={`${cls} hover:bg-white/10`}>{children}</a> : <span className={cls}>{children}</span>;
+};
+const Ext = ({ href, children }: { href: string; children: React.ReactNode }) => (
+  <a href={href} target="_blank" rel="noreferrer" className="cb-muted inline-flex items-center gap-1 underline decoration-white/20 underline-offset-2 hover:text-[var(--cb-text)]">{children}<ArrowUpRight className="h-3 w-3" /></a>
+);
 
 export default function AgentDashboard({ initial }: { initial: Feed | null }) {
   const [feed, setFeed] = useState<Feed | null>(initial);
@@ -55,30 +68,38 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
     return () => { stop = true; clearInterval(a); clearInterval(b); };
   }, []);
 
-  const view = useMemo(() => {
+  const chains = useMemo(() => {
     if (!feed) return null;
-    const c = chain === "hedera" ? { decisions: feed.decisions, config: feed.config, live: feed.live } : { decisions: feed.sepolia.decisions, config: feed.sepolia.config, live: feed.sepolia.live ?? null };
-    const latest: DecisionRecord | undefined = c.decisions[0];
-    const scored = c.decisions.find((x) => x.score);
-    return { ...c, latest, range: latest ? rangeAfter(latest) : null, tick: c.live?.tick ?? latest?.n.tick, scored, hold: vsHold(scored?.score) };
-  }, [feed, chain]);
+    const pack = (decisions: DecisionRecord[], config: ChainCfg | null, live: { tick: number; at: number } | null) => {
+      const latest = decisions[0] as DecisionRecord | undefined;
+      const scored = decisions.find((x) => x.score);
+      return { decisions, config, live, latest, scored, hold: vsHold(scored?.score), range: latest ? rangeAfter(latest) : null, tick: live?.tick ?? latest?.n.tick };
+    };
+    return {
+      hedera: pack(feed.decisions, feed.config as ChainCfg | null, feed.live),
+      sepolia: pack(feed.sepolia.decisions, feed.sepolia.config as ChainCfg | null, feed.sepolia.live ?? null),
+    };
+  }, [feed]);
 
-  if (!feed || !view) return <main className="mx-auto max-w-3xl p-6"><p>Couldn&apos;t load the decision log from the Hedera mirror node{err ? `: ${err}` : ""}.</p></main>;
+  if (!feed || !chains) return <main className="mx-auto max-w-3xl p-6"><p>Couldn&apos;t load the decision log from the Hedera mirror node{err ? `: ${err}` : ""}.</p></main>;
 
   const C = CHAINS[chain];
-  const { latest, config, range, tick, scored, hold, decisions } = view;
+  const { latest, config, range, tick, scored, hold, decisions, live } = chains[chain];
   const request = chain === "hedera" ? openRequest(feed) : null;
   const pending = chain === "hedera" ? keeper?.pending ?? null : null;
   const agent = config?.agent ?? latest?.agent ?? "keeper";
   const pos = latest ? latest.newPos ?? latest.pos : undefined;
-  const now = Date.now() / 1000;
+  const now = mounted ? Date.now() / 1000 : 0;
   const stale = !mounted || !latest ? false : now - latest.at > 2 * 3600;
   const orb: OrbState = chatBusy ? "thinking" : request || pending ? "waiting" : stale ? "offline" : "idle";
-  const status = request || pending ? "Waiting for your approval"
-    : !latest ? "No decisions yet"
-    : stale ? `Paused · last record ${mounted ? ago(latest.at) : ""}`
-    : `Watching position #${pos} · last record ${mounted ? ago(latest.at) : ""}`;
-  const txLink = (h: string) => (chain === "sepolia" ? etherscan.tx(h) : hashscan.tx(h));
+  const status = request || pending ? "Waiting for your approval" : !latest ? "No decisions yet" : stale ? "Paused" : `Watching position #${pos}`;
+  const g = config?.guardrails;
+  const moves24 = mounted ? decisions.filter((d) => d.status === "executed" && now - d.at < 86400).length : 0;
+  const executed = decisions.filter((d) => d.status === "executed");
+  const approved = decisions.find((d) => d.approvedBy);
+  const asked = decisions.filter((d) => d.status === "awaiting-approval").length;
+  const blocked = decisions.filter((d) => d.status === "blocked").length;
+  const signer = feed.config?.owner.accountId;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -86,95 +107,204 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
         <style>{CORBEL_STYLE}</style>
         <div className="cb-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true"><i /><i /><i /></div>
 
-        <header className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 pt-5 sm:px-6">
-          <Link href="/" className="inline-flex items-center gap-2 font-bold tracking-[-0.02em]"><span className="grid h-8 w-8 place-items-center rounded-[10px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]">◇</span>Rangekeeper</Link>
-          <div role="tablist" aria-label="Chain" className="flex rounded-full bg-white/5 p-1 ring-1 ring-white/10">
-            {(Object.keys(CHAINS) as Chain[]).map((k) => (
-              <button key={k} role="tab" aria-selected={chain === k} type="button" onClick={() => setChain(k)}
-                className={`relative rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${chain === k ? "text-black" : "cb-muted hover:text-[var(--cb-text)]"}`}>
-                {chain === k && <motion.span layoutId="chain-pill" className="absolute inset-0 rounded-full bg-[var(--cb-text,#fafafa)]" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-                <span className="relative">{CHAINS[k].label}</span>
-              </button>
-            ))}
+        {/* top bar */}
+        <header className="mx-auto flex w-full max-w-[1240px] items-center justify-between gap-3 px-4 pt-5 sm:px-6">
+          <Link href="/" className="inline-flex items-center gap-2.5 font-bold tracking-[-0.02em]">
+            <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]">◇</span>
+            <span className="text-[17px]">Rangekeeper</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <a href={hashscan.topic(feed.topic)} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-medium ring-1 ring-white/10 hover:bg-white/10 sm:inline-flex">
+              <ScrollText className="h-3.5 w-3.5" />Audit log on HashScan
+            </a>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-3 py-1.5 text-[12px] font-semibold text-amber-200 ring-1 ring-amber-300/20">Testnet</span>
           </div>
         </header>
 
-        <main className="mx-auto grid w-full max-w-3xl gap-4 px-4 pb-16 pt-6 sm:px-6">
-          {/* the agent */}
-          <Card i={0}>
-            <div className="flex items-center gap-4">
-              <AgentOrb state={orb} size={60} label={status} />
-              <div className="min-w-0">
-                <h1 className="truncate text-xl font-semibold tracking-[-0.02em]">{agent}</h1>
-                <p className="cb-muted text-sm">{status}</p>
-                <p className="cb-faint truncate text-xs">{C.dex} · testnet</p>
-              </div>
-            </div>
-            {latest ? (
-              <div className="mt-5 grid gap-3 border-t border-white/10 pt-5">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[13px] font-bold tracking-wide">{latest.act}</span>
-                  <StatusTag s={latest.status} />
-                  <span className="cb-faint text-xs">{mounted ? when(latest.at) : ""}</span>
-                </div>
-                <p className="text-[15px] leading-relaxed">{latest.why}</p>
-                <ThinkingTrace decision={latest} config={config} />
-              </div>
-            ) : <p className="cb-muted mt-4 text-sm">No decision records on this chain yet.</p>}
-          </Card>
-
-          {(request || pending) && <ApprovalCard request={request} pending={pending} ownerEvm={feed.config?.owner.evm ?? keeper?.owner.evm} keeperReachable={!!keeper} />}
-
-          {/* the position */}
-          {latest && range && tick !== undefined && (
-            <Card i={1}>
-              <div className="grid gap-6 sm:grid-cols-[1fr_1fr] sm:items-center">
-                <div className="grid gap-4">
-                  <div><Label>Position value</Label><div className="text-3xl font-semibold tracking-[-0.03em]">{usd(latest.n.valueUsd)}</div><div className="cb-faint text-xs">#{pos} · at {mounted ? when(latest.at) : ""}</div></div>
-                  <div>
-                    <Label>Vs just holding</Label>
-                    <div className="text-2xl font-semibold tracking-[-0.02em]" style={{ color: hold === null ? undefined : hold >= 0 ? "var(--cb-up)" : "var(--cb-down)" }}>{hold === null ? "–" : (hold >= 0 ? "+" : "") + usd(hold)}</div>
-                    <div className="cb-faint text-xs">{scored ? <>from <a className="underline" href={hashscan.msg(scored.ts)} target="_blank" rel="noreferrer">HCS #{scored.seq}</a>, fees and gas included</> : "not scored yet"}</div>
+        <main className="mx-auto w-full max-w-[1240px] px-4 pb-16 pt-5 sm:px-6">
+          {/* chain switcher: one card per chain, each with its own live summary */}
+          <div role="tablist" aria-label="Chain" className="mb-4 grid grid-cols-2 gap-3">
+            {(Object.keys(CHAINS) as Chain[]).map((k, i) => {
+              const c = chains[k], on = chain === k;
+              return (
+                <motion.button key={k} role="tab" aria-selected={on} type="button" onClick={() => setChain(k)}
+                  initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.05 * i, ease: EASE }}
+                  className={`relative overflow-hidden rounded-[20px] p-3.5 text-left ring-1 transition sm:p-4 ${on ? "bg-white/[0.09] ring-white/30" : "bg-white/[0.03] ring-white/10 hover:bg-white/[0.06]"}`}>
+                  {on && <motion.span layoutId="chain-on" className="absolute inset-x-4 top-0 h-[2px] rounded-full bg-[var(--cb-primary,#9fd8b4)]" />}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[13px] font-semibold sm:text-sm">{CHAINS[k].label}</span>
+                    {c.latest && <span className="hidden shrink-0 sm:inline"><StatusTag s={c.latest.status} /></span>}
                   </div>
-                  <div><Label>{C.asset} price</Label><div className="text-lg font-semibold">${C.price(tick).toFixed(C.digits)}</div><div className="cb-faint text-xs">{C.note}</div></div>
+                  <div className="cb-faint truncate text-[11.5px]">{CHAINS[k].dex}</div>
+                  <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                    <span className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">{c.latest ? usd(c.latest.n.valueUsd) : "–"}</span>
+                    {c.hold !== null && <span className="text-[12.5px] font-semibold" style={{ color: c.hold >= 0 ? "var(--cb-up)" : "var(--cb-down)" }}>{c.hold >= 0 ? "+" : ""}{usd(c.hold)} vs hold</span>}
+                  </div>
+                </motion.button>
+              );
+            })}
+          </div>
+
+          {(request || pending) && <div className="mb-4"><ApprovalCard request={request} pending={pending} ownerEvm={feed.config?.owner.evm ?? keeper?.owner.evm} keeperReachable={!!keeper} /></div>}
+
+          <div className="grid gap-4 lg:grid-cols-12">
+            {/* the agent */}
+            <Card i={1} className="lg:col-span-7">
+              <div className="flex items-start gap-4">
+                <span className="sm:hidden"><AgentOrb state={orb} size={52} label={status} /></span><span className="hidden sm:inline-grid"><AgentOrb state={orb} size={72} label={status} /></span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <h1 className="break-all text-[19px] font-semibold tracking-[-0.025em] sm:text-[22px]">{agent}</h1>
+                    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold" style={{ color: stale ? "var(--cb-faint)" : "var(--cb-up)" }}>
+                      <span className={`h-2 w-2 rounded-full bg-current ${stale ? "" : "cb-ping relative"}`} />{status}
+                    </span>
+                  </div>
+                  <p className="cb-muted mt-0.5 text-[13px]">{C.dex}{latest && mounted ? ` · last record ${ago(latest.at)}` : ""}</p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <Chip><BadgeCheck className="h-3.5 w-3.5" />Rules decide · LLM explains</Chip>
+                    {config?.llm && <Chip>{model(config.llm)}</Chip>}
+                    {config?.owner && <Chip href={chain === "hedera" && config.owner.accountId ? hashscan.account(config.owner.accountId) : etherscan.address(config.owner.evm)}>Owner {config.owner.accountId ?? short(config.owner.evm)}</Chip>}
+                  </div>
                 </div>
-                <RangeGauge tick={tick} range={range} price={C.price} digits={C.digits} />
               </div>
+              {latest ? (
+                <div className="mt-5 grid gap-3 border-t border-white/10 pt-5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Label>Latest decision</Label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 -mt-2">
+                    <span className="rounded-lg bg-white px-2.5 py-0.5 text-[13px] font-bold tracking-wide text-black">{latest.act}</span>
+                    <StatusTag s={latest.status} />
+                    <span className="cb-faint text-xs">{mounted ? when(latest.at) : ""}</span>
+                    <a href={hashscan.msg(latest.ts)} target="_blank" rel="noreferrer" className="cb-faint text-xs underline decoration-white/20">HCS #{latest.seq}</a>
+                  </div>
+                  <p className="text-[15.5px] leading-relaxed">{latest.why}</p>
+                  <ThinkingTrace decision={latest} config={config} />
+                </div>
+              ) : <p className="cb-muted mt-4 text-sm">No decision records on this chain yet.</p>}
             </Card>
-          )}
 
-          {/* chat */}
-          <Card i={2}>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold">Ask the keeper</h2>
-              <span className="cb-faint text-xs">{C.label} records</span>
-            </div>
-            <ChatPanel key={chain} chain={chain} agent={agent} onBusy={setChatBusy} />
-          </Card>
+            {/* chat */}
+            <Card i={2} className="flex flex-col lg:col-span-5 lg:row-span-2 lg:max-h-[620px]">
+              <div className="mb-4 flex items-center gap-3">
+                <AgentOrb state={chatBusy ? "thinking" : "idle"} size={30} />
+                <div className="min-w-0">
+                  <h2 className="text-[15px] font-semibold leading-tight">Ask the keeper</h2>
+                  <p className="cb-faint text-xs">Answers only from its {CHAINS[chain].label} records on Hedera</p>
+                </div>
+              </div>
+              <ChatPanel key={chain} chain={chain} agent={agent} onBusy={setChatBusy} />
+            </Card>
 
-          {/* recent log */}
-          <Card i={3}>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold">Recent decisions</h2>
-              <a href={hashscan.topic(feed.topic)} target="_blank" rel="noreferrer" className="cb-muted inline-flex items-center gap-1 text-xs hover:text-[var(--cb-text)]">All on HashScan <ExternalLink className="h-3 w-3" /></a>
+            {/* KPIs */}
+            <div className="grid grid-cols-2 gap-4 lg:col-span-7">
+              <Card i={3} className="!p-5">
+                <Label>Position value</Label>
+                <div className="text-[28px] font-semibold leading-none tracking-[-0.03em]">{latest ? <Count value={latest.n.valueUsd} format={(n) => usd(n)} /> : "–"}</div>
+                <div className="cb-faint mt-2 text-xs">#{pos ?? "?"}{latest ? <> · <a className="underline decoration-white/20" href={hashscan.msg(latest.ts)} target="_blank" rel="noreferrer">HCS #{latest.seq}</a></> : null}</div>
+              </Card>
+              <Card i={4} className="!p-5">
+                <Label>Vs just holding</Label>
+                <div className="text-[28px] font-semibold leading-none tracking-[-0.03em]" style={{ color: hold === null ? undefined : hold >= 0 ? "var(--cb-up)" : "var(--cb-down)" }}>
+                  {hold === null ? "–" : <Count value={hold} format={(n) => (hold >= 0 ? "+" : "") + usd(n)} />}
+                </div>
+                <div className="cb-faint mt-2 text-xs">fees − price moves − gas{scored ? <> · <a className="underline decoration-white/20" href={hashscan.msg(scored.ts)} target="_blank" rel="noreferrer">HCS #{scored.seq}</a></> : null}</div>
+              </Card>
+              <Card i={5} className="!p-5">
+                <Label>Moves in 24 h</Label>
+                <div className="flex items-baseline gap-1.5"><span className="text-[28px] font-semibold leading-none tracking-[-0.03em]">{moves24}</span><span className="cb-faint text-sm">of {g?.maxRebalancesPer24h ?? "?"} allowed</span></div>
+                <div className="mt-3 flex gap-1">{Array.from({ length: g?.maxRebalancesPer24h ?? 3 }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${i < moves24 ? "bg-[var(--cb-primary,#9fd8b4)]" : "bg-white/10"}`} />)}</div>
+                <div className="cb-faint mt-2 text-xs">{executed.length} executed in total</div>
+              </Card>
+              <Card i={6} className="!p-5">
+                <Label>On-chain record</Label>
+                <div className="flex items-baseline gap-1.5"><span className="text-[28px] font-semibold leading-none tracking-[-0.03em]"><Count value={decisions.length} format={(n) => String(Math.round(n))} /></span><span className="cb-faint text-sm">decisions</span></div>
+                <div className="cb-faint mt-2 text-xs">HCS topic <a className="underline decoration-white/20" href={hashscan.topic(feed.topic)} target="_blank" rel="noreferrer">{feed.topic}</a></div>
+              </Card>
             </div>
-            <ul className="divide-y divide-white/5">
-              {decisions.slice(0, 6).map((d) => (
-                <li key={d.seq} className="grid grid-cols-[auto_1fr_auto] items-start gap-3 py-3">
-                  <span className="mt-0.5 w-[72px] shrink-0 text-[13px] font-bold">{d.act}</span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2"><StatusTag s={d.status} /><span className="cb-faint text-xs">{mounted ? when(d.at) : ""}</span></div>
-                    <p className="cb-muted line-clamp-2 text-[13px]">{d.why}</p>
-                    {!!d.tx?.length && <div className="mt-1 flex flex-wrap gap-2 text-[11px]">{d.tx.map((h, i) => <a key={h} className="cb-faint underline" href={txLink(h)} target="_blank" rel="noreferrer">tx {i + 1}</a>)}</div>}
+
+            {/* price vs range */}
+            <Card i={7} className="lg:col-span-8">
+              <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h2 className="text-[15px] font-semibold">{C.asset} price vs your range</h2>
+                  <p className="cb-faint text-xs">Shaded band is the position&apos;s range; dots mark executed moves. Price is {C.note}.</p>
+                </div>
+                {tick !== undefined && <div className="text-right"><div className="cb-faint text-[11px] uppercase tracking-[0.09em]">now</div><div className="text-lg font-semibold">${C.price(tick).toFixed(C.digits)}</div></div>}
+              </div>
+              <RangeChart key={chain} decisions={decisions} live={live} price={C.price} asset={C.asset} />
+            </Card>
+            <Card i={8} className="lg:col-span-4">
+              <h2 className="mb-2 text-[15px] font-semibold">Where the price sits</h2>
+              {range && tick !== undefined ? <RangeGauge key={chain} tick={tick} range={range} price={C.price} digits={C.digits} /> : <p className="cb-muted text-sm">No position yet.</p>}
+            </Card>
+
+            {/* why you can trust it */}
+            <Card i={9} className="lg:col-span-5">
+              <h2 className="mb-4 text-[15px] font-semibold">Why you can leave it running</h2>
+              <ul className="grid gap-4">
+                <li className="flex gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300 ring-1 ring-emerald-400/20"><ShieldCheck className="h-4.5 w-4.5" /></span>
+                  <div className="min-w-0 text-[13px]">
+                    <div className="font-semibold">Guardrails on every move</div>
+                    {g ? <div className="cb-muted">At most {g.maxRebalancesPer24h} moves a day; a move must be expected to gain at least ${g.minNetBenefitUsd.toFixed(2)} after costs; won&apos;t touch positions over ${g.maxPositionUsd}; exits if it falls {g.maxLossVsHoldPct}% behind holding.{blocked ? ` ${blocked} blocked so far.` : ""}</div> : <div className="cb-muted">No config record yet.</div>}
+                    {config && <Ext href={hashscan.msg(config.ts)}>Published in HCS #{config.seq}</Ext>}
                   </div>
-                  <a href={hashscan.msg(d.ts)} target="_blank" rel="noreferrer" className="cb-faint inline-flex items-center gap-0.5 text-xs hover:text-[var(--cb-text)]">#{d.seq}<ArrowUpRight className="h-3 w-3" /></a>
                 </li>
-              ))}
-            </ul>
-            <Link href="/dashboard/full" className="cb-muted mt-3 inline-flex items-center gap-1 text-xs hover:text-[var(--cb-text)]">Full dashboard: charts, guardrails, every step <ArrowUpRight className="h-3 w-3" /></Link>
-          </Card>
+                <li className="flex gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/20"><UserCheck className="h-4.5 w-4.5" /></span>
+                  <div className="min-w-0 text-[13px]">
+                    <div className="font-semibold">You approve the big ones</div>
+                    <div className="cb-muted">Moves above ${g?.askAboveUsd ?? "?"} wait for the owner: {chain === "hedera" ? "a wallet signature the keeper verifies, or the CLI" : "the owner CLI"}.{asked ? ` Asked ${asked} time${asked > 1 ? "s" : ""} so far.` : ""}</div>
+                    {approved && <Ext href={hashscan.msg(approved.ts)}>Last approval: HCS #{approved.seq}</Ext>}
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-400/10 text-sky-300 ring-1 ring-sky-400/20"><ScrollText className="h-4.5 w-4.5" /></span>
+                  <div className="min-w-0 text-[13px]">
+                    <div className="font-semibold">Every decision is public</div>
+                    <div className="cb-muted">Moves, requests and blocks are written to a Hedera topic with their inputs and sources; holds once an hour. Anyone can check them.</div>
+                    <Ext href={hashscan.topic(feed.topic)}>Topic {feed.topic}</Ext>
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-400/10 text-violet-300 ring-1 ring-violet-400/20"><Fingerprint className="h-4.5 w-4.5" /></span>
+                  <div className="min-w-0 text-[13px]">
+                    <div className="font-semibold">A named agent</div>
+                    <div className="cb-muted">{agent}{signer ? <>, writing its log as Hedera account {signer}</> : null}. The LLM only explains or picks among moves the rules allow; it never sets amounts.</div>
+                    {signer && <Ext href={hashscan.account(signer)}>Account {signer}</Ext>}
+                  </div>
+                </li>
+              </ul>
+            </Card>
 
-          <p className="cb-faint px-1 text-center text-[11px]">Agent orb, thinking trace and chat box are Rangekeeper&apos;s own components, styled after AI components on 21st.dev.</p>
+            {/* timeline */}
+            <Card i={10} className="lg:col-span-7">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-[15px] font-semibold">Decision log</h2>
+                <Link href="/dashboard/full" className="cb-muted inline-flex items-center gap-1 text-xs hover:text-[var(--cb-text)]">Full view <ArrowUpRight className="h-3 w-3" /></Link>
+              </div>
+              <ol className="relative">
+                {decisions.slice(0, 7).map((d, i, arr) => (
+                  <li key={d.seq} className="relative grid grid-cols-[18px_1fr_auto] gap-3 pb-4 last:pb-0">
+                    {i < arr.length - 1 && <span className="absolute left-[8px] top-5 bottom-0 w-px bg-white/10" aria-hidden="true" />}
+                    <span className="relative mt-1 h-[17px] w-[17px] rounded-full ring-4 ring-[var(--cb-surface,#111)]" style={{ background: STATUS[d.status].color }} />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="text-[13px] font-bold">{d.act}</span><StatusTag s={d.status} />
+                        <span className="cb-faint text-xs">{mounted ? when(d.at) : ""}</span>
+                      </div>
+                      <p className="cb-muted line-clamp-2 text-[13px]">{d.why}</p>
+                      {!!d.tx?.length && <div className="mt-1 flex flex-wrap gap-2 text-[11.5px]">{d.tx.map((h, j) => <a key={h} className="cb-faint inline-flex items-center gap-0.5 underline decoration-white/20" href={C.tx(h)} target="_blank" rel="noreferrer">tx {j + 1}<ExternalLink className="h-2.5 w-2.5" /></a>)}{d.newPos && <span className="cb-faint">→ position #{d.newPos}</span>}</div>}
+                    </div>
+                    <a href={hashscan.msg(d.ts)} target="_blank" rel="noreferrer" className="cb-faint mt-0.5 inline-flex items-center gap-0.5 text-xs hover:text-[var(--cb-text)]">#{d.seq}<ArrowUpRight className="h-3 w-3" /></a>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </div>
+
+          <p className="cb-faint mt-8 text-center text-[11px]">Testnet only. Agent orb, thinking trace and chat are Rangekeeper&apos;s own components, styled after AI components on 21st.dev.</p>
         </main>
       </div>
     </MotionConfig>

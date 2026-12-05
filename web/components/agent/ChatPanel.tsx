@@ -44,10 +44,16 @@ export default function ChatPanel({ chain, agent, onBusy }: { chain: "hedera" | 
   }
 
   return (
-    <div className="flex flex-col">
-      <div className="max-h-[420px] space-y-4 overflow-y-auto pr-1">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="max-h-[520px] min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 lg:max-h-none">
         {msgs.length === 0 && (
-          <p className="cb-muted text-sm">Ask {agent} about its decisions. It answers only from its records on Hedera and links the ones it used.</p>
+          <div className="flex h-full min-h-[150px] flex-col items-center justify-center gap-3 px-4 py-6 text-center">
+            <AgentOrb state="idle" size={56} />
+            <div>
+              <p className="text-[15px] font-semibold">Ask me why I did what I did</p>
+              <p className="cb-muted mx-auto mt-1 max-w-[300px] text-[13px]">I answer only from my records on Hedera ({agent}), and link every record I use. I won&apos;t make up a number.</p>
+            </div>
+          </div>
         )}
         <AnimatePresence initial={false}>
           {msgs.map((m, i) => (

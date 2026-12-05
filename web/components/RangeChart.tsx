@@ -3,15 +3,16 @@
 // Points are the keeper's own HCS decision records plus the live pool price; executed moves are marked and labelled.
 import { useMemo, useRef, useState } from "react";
 import { useMounted } from "@/lib/utils";
-import { tickToHbarUsd, type DecisionRecord } from "@/lib/feed";
+import { tickToHbarUsd as hbarUsd, type DecisionRecord } from "@/lib/feed";
 
 interface Pt { at: number; tick: number; range: [number, number]; rec?: DecisionRecord }
 
-const W = 760, H = 260, M = { l: 56, r: 16, t: 16, b: 28 };
-const fmtUsd = (x: number) => "$" + x.toFixed(x >= 10 ? 2 : 4);
+const W = 760, H = 260, M = { l: 64, r: 16, t: 16, b: 28 };
+const fmtUsd = (x: number) => "$" + (x >= 1000 ? Math.round(x).toLocaleString("en-US") : x.toFixed(x >= 10 ? 2 : 4));
 const fmtTime = (s: number) => new Date(s * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-export default function RangeChart({ decisions, live }: { decisions: DecisionRecord[]; live: { tick: number; at: number } | null }) {
+export default function RangeChart({ decisions, live, price = hbarUsd, asset = "HBAR" }: { decisions: DecisionRecord[]; live: { tick: number; at: number } | null; price?: (t: number) => number; asset?: string }) {
+  const tickToHbarUsd = price;
   const pts: Pt[] = useMemo(() => {
     const p: Pt[] = [...decisions].reverse().map((d) => ({ at: d.at, tick: d.n.tick, range: d.status === "executed" && d.n.newRange ? d.n.newRange : d.n.range, rec: d }));
     if (live && p.length) p.push({ at: live.at, tick: live.tick, range: p[p.length - 1].range });
@@ -44,7 +45,7 @@ export default function RangeChart({ decisions, live }: { decisions: DecisionRec
   return (
     <div className="relative">
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="w-full h-auto touch-none" onPointerMove={onMove} onPointerLeave={() => setHover(null)} role="img"
-        aria-label="HBAR price over time with the keeper's range shaded">
+        aria-label={`${asset} price over time with the keeper's range shaded`}>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={M.l} x2={W - M.r} y1={y(v)} y2={y(v)} stroke="var(--line)" strokeWidth={1} />
@@ -79,7 +80,7 @@ export default function RangeChart({ decisions, live }: { decisions: DecisionRec
       {h && (
         <div className="card absolute pointer-events-none px-3 py-2 text-xs shadow-sm" style={{ left: `${Math.min((x(h.at) / W) * 100, 70)}%`, top: 8 }}>
           <div className="font-medium">{h.rec ? fmtTime(h.at) : "Live pool price"}</div>
-          <div>HBAR {fmtUsd(tickToHbarUsd(h.tick))}</div>
+          <div>{asset} {fmtUsd(tickToHbarUsd(h.tick))}</div>
           <div className="muted">Range {fmtUsd(tickToHbarUsd(h.range[1]))} – {fmtUsd(tickToHbarUsd(h.range[0]))}</div>
           {h.rec && <div className="muted">Keeper: {h.rec.act} ({h.rec.status})</div>}
         </div>
