@@ -26,7 +26,7 @@ const STEPS = [
 
 const fade = { initial: { opacity: 0, y: 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: 0.7, ease: EXPO } };
 
-function Section({ id, kicker, title, sub, children }: { id?: string; kicker: string; title: string; sub?: string; children: React.ReactNode }) {
+function Section({ id, kicker, title, sub, children }: { id?: string; kicker: string; title: string; sub?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section id={id} className="mx-auto w-full max-w-6xl scroll-mt-24 px-5 py-16 sm:px-8 sm:py-24">
       <motion.div {...fade} className="mb-10 max-w-2xl">
@@ -169,22 +169,11 @@ export default function Landing({ feed }: { feed: Feed | null }) {
 
         {/* problem */}
         <Section kicker="The problem" title="Concentrated liquidity only pays while the price stays in your range."
-          sub="Step outside it and you stop earning fees, while still carrying the price risk. Watching it yourself is a full-time job, and a bot that rebalances on every wiggle burns your money on gas and swap fees.">
-          <motion.figure {...fade} className="cb-pane mb-3 grid gap-6 rounded-[22px] p-6 sm:p-8 md:grid-cols-[1fr_1fr_1.2fr] md:items-center">
-            <div>
-              <div className="num text-[clamp(40px,5vw,56px)] font-bold leading-none tracking-[-0.04em] text-[var(--cb-down)]">~49.5%</div>
-              <p className="cb-muted mt-2 text-[14px] leading-snug">of liquidity providers on Uniswap v3 pools had negative returns compared with simply holding</p>
-            </div>
-            <div>
-              <div className="num text-[clamp(40px,5vw,56px)] font-bold leading-none tracking-[-0.04em] text-[var(--cb-down)]">&gt;80%</div>
-              <p className="cb-muted mt-2 text-[14px] leading-snug">of the pools studied saw impermanent loss wipe out the fee income</p>
-            </div>
-            <figcaption className="cb-faint text-[12.5px] leading-relaxed md:border-l md:border-[var(--cb-line)] md:pl-6">
-              Source: Loesch et al.,{" "}
-              <a className="underline decoration-[var(--cb-line-2)] underline-offset-2 hover:text-[var(--cb-text)]" href="https://arxiv.org/abs/2111.09192" target="_blank" rel="noreferrer">arXiv:2111.09192</a> (2021).
-              The study was commissioned by Bancor, a competing AMM. That is exactly the gap Rangekeeper targets: only move when moving beats holding.
-            </figcaption>
-          </motion.figure>
+          sub={<>
+            On Uniswap v3-style pools, <b className="text-[var(--cb-text)]">~49.5% of LPs had negative returns vs simply holding</b>, and in <b className="text-[var(--cb-text)]">more than 80% of studied pools, impermanent loss wiped out fee income</b>{" "}
+            (Loesch et al., <a className="underline decoration-[var(--cb-line-2)] underline-offset-2 hover:text-[var(--cb-text)]" href="https://arxiv.org/abs/2111.09192" target="_blank" rel="noreferrer">arXiv 2111.09192</a>; a study commissioned by Bancor).
+            Step outside your range and you stop earning fees while still carrying the price risk. Watching it yourself is a full-time job, and a bot that rebalances on every wiggle burns your money on gas and swap fees.
+          </>}>
           <div className="grid gap-3 md:grid-cols-3">
             {[
               ["Know when to move", "Rangekeeper prices every option against doing nothing, over the next 24 hours, using real swap volume and real costs."],
