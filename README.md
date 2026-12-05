@@ -170,6 +170,41 @@ Developer feedback: [`FEEDBACK.md`](FEEDBACK.md).
 
 All project code in this repo was written after Dec 3, 2026, 18:00 Lagos. We use public libraries (listed in each `package.json`) and no starter kits beyond them.
 
+## Business model, go-to-market and roadmap
+
+The full plan, with a Lean Canvas, is in [`docs/business.md`](docs/business.md). These are plans, not traction. Nobody outside the team has used Blackbox yet.
+
+- **Who it's for:** SaucerSwap V2 LPs on Hedera first, then Uniswap LPs on L2s, then wallets and DEXs that embed it.
+- **How it earns:** a performance fee only on gains **vs just holding** (proposed 10%), plus a free tier for one position. The agent earns only when it beats doing nothing.
+- **Go-to-market:** testnet feedback from SaucerSwap LPs → invite-only Hedera mainnet beta with small caps → a "Managed by Blackbox" option in DEX and wallet flows.
+- **Feedback cycles:** user sessions, expected vs realized results for every logged decision, and approval rates from the HCS log.
+- **Next:** Scheduled Transactions for approvals, separate owner and keeper keys, slippage bounds on mint and decrease, HashPack, then a mainnet beta.
+
+## Network impact on Hedera
+
+These are estimates from what the testnet keepers actually did, not forecasts of adoption.
+
+**Measured on testnet:**
+- The HCS topic got 32 messages in 12.5 hours from two keepers, about 30 per keeper per day.
+- A HOLD is re-logged at most once an hour.
+- Moves cost a few transactions each, plus one HCS record:
+  - WIDEN: 3 transactions (close, swap, mint).
+  - EXIT: 2 transactions.
+  - An owner approval: 1 owner transaction, plus the request and approval records on HCS.
+
+**Per 1,000 managed positions (estimate):**
+- About 30,000 HCS messages a day (about 0.35 TPS on average) from decision logging alone.
+- Each rebalance adds 2–3 contract transactions on SaucerSwap.
+- Move frequency depends on the market. On thin testnet pools we saw 3 moves in about a day, which is not a fair basis for mainnet.
+
+**Accounts and onboarding (plan):**
+- Each new user means:
+  - a Hedera ECDSA account (EVM-compatible, so the dashboard's browser wallet works);
+  - token associations for the pair (e.g. USDC) and the SaucerSwap LP NFT;
+  - in the roadmap, a separate keeper account per owner with a spending allowance.
+- Onboarding: connect a wallet (HashPack planned) → pick a position → set guardrails → the keeper adopts it and creates its log.
+- Each keeper also gets an ENS name that links to its public HCS log, which can bring Ethereum users to Hedera.
+
 ## Setup
 
 Requires Node 22+. Use **new testnet wallets only**: a Hedera testnet ECDSA account from the portal.hedera.com faucet, and a Sepolia wallet with a little ETH.
@@ -179,6 +214,8 @@ npm install
 cp .env.example .env       # fill in HEDERA_PRIVATE_KEY, SEPOLIA_PRIVATE_KEY, GROQ_API_KEY (optional)
 npm test                   # 41 tests: math, score, decisions, guardrails, LLM schema, approvals, inbox, HCS records
 ```
+
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the agent typecheck and tests and the web typecheck and build on every push.
 
 Run the keepers (from `agent/`):
 
