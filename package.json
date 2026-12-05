@@ -1,7 +1,10 @@
 {
-  "name": "rangekeeper",
+  "name": "blackbox",
   "private": true,
-  "workspaces": ["agent", "web"],
+  "workspaces": [
+    "agent",
+    "web"
+  ],
   "scripts": {
     "test": "npm -w agent test"
   }
