@@ -2,6 +2,8 @@
 
 **An AI agent that manages your concentrated-liquidity position like a pro: it keeps it earning, moves it only when moving pays, and shows you whether you'd be better off just holding.**
 
+![Blackbox landing page](docs/screenshots/landing.png)
+
 Built solo for ETHGlobal Agentic Markets (Dec 3–10, 2026). Formerly named Rangekeeper (the repo and first log records still use that name in places).
 
 ## The problem
@@ -15,6 +17,26 @@ Built solo for ETHGlobal Agentic Markets (Dec 3–10, 2026). Formerly named Rang
 - **Live app:** https://blackbox-keeper.vercel.app/dashboard?keeper=keeper1.blackbox.eth
 - **Demo video:** link added at submission (script: [`docs/demo-script.md`](docs/demo-script.md))
 - **Decision log (Hedera Consensus Service):** https://hashscan.io/testnet/topic/0.0.11735558
+
+## Screenshots
+
+All taken from the app running on real testnet data (Dec 5, 2026). Every number, record and transaction in them links to Hedera or Sepolia in the live app.
+
+**The Hedera keeper, found by its ENS name.** Its latest decision (an EXIT) comes with the reasons, the engine's figures, the "vs just holding" score and a chat that answers only from its records.
+
+![Hedera keeper dashboard](docs/screenshots/dashboard-hedera.png)
+
+**Guardrails and the decision log.** Moves above $50 waited for the owner ("Asked owner"). The owner approved one with a wallet transaction ("approved by the owner's wallet tx"). The keeper's own correction of a wrong record (HCS #30) is shown next to the record it corrects.
+
+![Guardrails and decision log](docs/screenshots/decision-log.png)
+
+**The Uniswap v3 keeper on Sepolia.** Same engine, holding position #235353, which sits inside its widened range.
+
+![Sepolia keeper dashboard](docs/screenshots/dashboard-sepolia.png)
+
+**ENS records, resolved live.** Pool, position, log topic, guardrails and the ENSIP-26 agent context all come from `keeper1.blackbox.eth`, not from the page.
+
+![ENS records for keeper1.blackbox.eth](docs/screenshots/ens-records.png)
 
 ## For judges: start here
 
