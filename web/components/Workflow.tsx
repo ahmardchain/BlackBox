@@ -4,14 +4,16 @@
 import { motion } from "motion/react";
 import { Eye, Scale, ListChecks, Sparkles, ShieldCheck, UserCheck, Zap, ScrollText, Check, X, Minus, Loader2 } from "lucide-react";
 import { useMounted } from "@/lib/utils";
-import { hashscan, type ConfigRecord, type DecisionRecord } from "@/lib/feed";
+import { etherscan, hashscan, type ConfigRecord, type DecisionRecord } from "@/lib/feed";
 
-type State = "done" | "skipped" | "waiting" | "failed";
-interface Step { key: string; title: string; icon: React.ElementType; state: State; detail: React.ReactNode }
+export type State = "done" | "skipped" | "waiting" | "failed";
+export interface Step { key: string; title: string; icon: React.ElementType; state: State; detail: React.ReactNode }
 
 const usd = (x?: number) => (x === undefined ? "–" : (x < 0 ? "−$" : "$") + Math.abs(x).toFixed(2));
 
-export function stepsFor(d: DecisionRecord, cfg: ConfigRecord | null): Step[] {
+export function stepsFor(d: DecisionRecord, cfg: Pick<ConfigRecord, "llm" | "guardrails"> | null): Step[] {
+  const evm = d.chain === "sepolia";
+  const txLink = (h: string) => (evm ? etherscan.tx(h) : hashscan.tx(h));
   const hold = d.act === "HOLD";
   const llm: Step = d.by === "llm"
     ? { key: "llm", title: "LLM picks", icon: Sparkles, state: "done", detail: <>Chose <b>{d.act}</b> from {d.allowed.length} allowed moves{cfg ? <> ({cfg.llm})</> : null}</> }
@@ -27,7 +29,7 @@ export function stepsFor(d: DecisionRecord, cfg: ConfigRecord | null): Step[] {
       ? { key: "approve", title: "Owner approval", icon: UserCheck, state: "done", detail: <>Approved by {d.approvedBy}</> }
       : { key: "approve", title: "Owner approval", icon: UserCheck, state: "skipped", detail: hold ? "Not needed" : `Not needed (below $${cfg?.guardrails.askAboveUsd ?? "?"})` };
   const exec: Step = d.status === "executed"
-    ? { key: "exec", title: "Execute", icon: Zap, state: "done", detail: <>{d.tx?.length ?? 0} SaucerSwap txs: {d.tx?.map((h, i) => <a key={h} className="link mr-1" href={hashscan.tx(h)} target="_blank" rel="noreferrer">{i + 1}</a>)}{d.newPos ? <>→ #{d.newPos}</> : null}</> }
+    ? { key: "exec", title: "Execute", icon: Zap, state: "done", detail: <>{d.tx?.length ?? 0} {evm ? "Uniswap v3" : "SaucerSwap"} txs: {d.tx?.map((h, i) => <a key={h} className="link mr-1" href={txLink(h)} target="_blank" rel="noreferrer">{i + 1}</a>)}{d.newPos ? <>→ #{d.newPos}</> : null}</> }
     : d.status === "failed"
       ? { key: "exec", title: "Execute", icon: Zap, state: "failed", detail: d.err ?? "Transaction failed" }
       : { key: "exec", title: "Execute", icon: Zap, state: d.status === "awaiting-approval" ? "waiting" : "skipped", detail: hold ? "No transaction: holding" : d.status === "awaiting-approval" ? "Runs once approved" : "Not run" };

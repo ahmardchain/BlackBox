@@ -9,6 +9,9 @@ export const KEEPER_URL = process.env.NEXT_PUBLIC_KEEPER_URL ?? "http://localhos
 const DEC0 = 6, DEC1 = 8;
 export const tickToHbarPerUsdc = (tick: number) => Math.pow(1.0001, tick) * Math.pow(10, DEC0 - DEC1);
 export const tickToHbarUsd = (tick: number) => 1 / tickToHbarPerUsdc(tick);
+/** Sepolia USDC (6 dp) / WETH (18 dp): USD per WETH at the pool's own (testnet) price. */
+export const tickToWethUsd = (tick: number) => 1 / (Math.pow(1.0001, tick) * Math.pow(10, 6 - 18));
+export const SEPOLIA_RPC = process.env.SEPOLIA_RPC ?? "https://ethereum-sepolia-rpc.publicnode.com";
 
 export interface DecisionRecord {
   kind: "decision";
@@ -18,7 +21,7 @@ export interface DecisionRecord {
   act: "HOLD" | "RECENTER" | "WIDEN" | "EXIT"; by: "llm" | "rules"; allowed: string[]; why: string; xby?: string;   // xby: LLM that wrote "why" when the rules chose
   n: { valueUsd: number; netUsd?: number; feesUsd?: number; costUsd?: number; tick: number; range: [number, number]; newRange?: [number, number] };
   src: { price: string; volume: string; gas: string };
-  score?: string; tx?: string[]; newPos?: string; err?: string; approvedBy?: string;
+  score?: string; tx?: string[]; newPos?: string; err?: string; approvedBy?: string; chain?: string;
 }
 export interface ConfigRecord {
   kind: "config"; seq: number; ts: string; at: number;
@@ -30,17 +33,41 @@ export interface Feed {
   live: { tick: number; at: number } | null;
   decisions: DecisionRecord[];                      // Hedera (SaucerSwap) decisions, newest first
   config: ConfigRecord | null;                      // latest Hedera config
-  sepolia: { decisions: DecisionRecord[]; config: (Omit<ConfigRecord, "owner"> & { owner: { evm: string } }) | null };   // Uniswap v3 keeper, same topic
+  sepolia: { decisions: DecisionRecord[]; config: (Omit<ConfigRecord, "owner"> & { owner: { evm: string } }) | null; live: { tick: number; at: number } | null };   // Uniswap v3 keeper, same topic
   other: number;                                    // messages on the topic that are not rangekeeper/1 records
   fetchedAt: number;
 }
 
-const b64 = (s: string) => (typeof atob === "function" ? new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0))) : Buffer.from(s, "base64").toString("utf8"));
+const bytes = (s: string): Uint8Array => (typeof atob === "function" ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : new Uint8Array(Buffer.from(s, "base64")));
+interface RawMsg { sequence_number: number; consensus_timestamp: string; message: string; chunk_info?: { initial_transaction_id: { account_id: string; transaction_valid_start: string; nonce: number }; number: number; total: number } | null }
+
+/** HCS splits messages over 1 KB into chunks. Join them (in chunk order) into one message carrying the first chunk's
+ *  sequence number and timestamp; drop a group if some of its chunks fall outside the page we fetched. */
+function joinChunks(msgs: RawMsg[]): { sequence_number: number; consensus_timestamp: string; text: string }[] {
+  const groups = new Map<string, RawMsg[]>();
+  const out: { sequence_number: number; consensus_timestamp: string; text: string; key?: string }[] = [];
+  for (const m of msgs) {
+    const c = m.chunk_info;
+    if (!c || c.total <= 1) { out.push({ sequence_number: m.sequence_number, consensus_timestamp: m.consensus_timestamp, text: new TextDecoder().decode(bytes(m.message)) }); continue; }
+    const k = `${c.initial_transaction_id.account_id}@${c.initial_transaction_id.transaction_valid_start}#${c.initial_transaction_id.nonce}`;
+    if (!groups.has(k)) { groups.set(k, []); out.push({ sequence_number: 0, consensus_timestamp: "", text: "", key: k }); }
+    groups.get(k)!.push(m);
+  }
+  return out.flatMap((o) => {
+    if (!o.key) return [o];
+    const parts = groups.get(o.key)!.sort((a, b) => a.chunk_info!.number - b.chunk_info!.number);
+    if (parts.length !== parts[0].chunk_info!.total) return [];
+    const all = parts.map((p) => bytes(p.message));
+    const buf = new Uint8Array(all.reduce((n, b) => n + b.length, 0));
+    let at = 0; for (const b of all) { buf.set(b, at); at += b.length; }
+    return [{ sequence_number: parts[0].sequence_number, consensus_timestamp: parts[0].consensus_timestamp, text: new TextDecoder().decode(buf) }];
+  });
+}
 
 async function topicMessages(limit = 100) {
   const r = await fetch(`${MIRROR}/api/v1/topics/${TOPIC}/messages?order=desc&limit=${limit}`, { cache: "no-store" });
   if (!r.ok) throw new Error(`mirror node ${r.status}`);
-  return ((await r.json()).messages ?? []) as { sequence_number: number; consensus_timestamp: string; message: string }[];
+  return joinChunks(((await r.json()).messages ?? []) as RawMsg[]);
 }
 
 let poolEvm: string | undefined;
@@ -58,14 +85,26 @@ async function liveTick(): Promise<{ tick: number; at: number } | null> {
   } catch { return null; }
 }
 
+/** Live slot0 tick of a Uniswap v3 pool on Sepolia (public RPC). */
+async function evmTick(pool: string): Promise<{ tick: number; at: number } | null> {
+  try {
+    const r = await fetch(SEPOLIA_RPC, { method: "POST", headers: { "content-type": "application/json" }, cache: "no-store",
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: pool, data: "0x3850c7bd" }, "latest"] }) });
+    const hex: string = (await r.json()).result;
+    let tick = parseInt(hex.slice(2 + 64, 2 + 128).slice(-6), 16);
+    if (tick >= 0x800000) tick -= 0x1000000;
+    return { tick, at: Date.now() / 1000 };
+  } catch { return null; }
+}
+
 export async function loadFeed(): Promise<Feed> {
   const [msgs, live] = await Promise.all([topicMessages(), liveTick()]);
   const decisions: DecisionRecord[] = [];
   let config: ConfigRecord | null = null, other = 0;
-  const sepolia: Feed["sepolia"] = { decisions: [], config: null };
+  const sepolia: Feed["sepolia"] = { decisions: [], config: null, live: null };
   for (const m of msgs) {
     let j: any;
-    try { j = JSON.parse(b64(m.message)); } catch { other++; continue; }
+    try { j = JSON.parse(m.text); } catch { other++; continue; }
     if (j?.p !== "rangekeeper/1") { other++; continue; }
     const meta = { seq: m.sequence_number, ts: m.consensus_timestamp, at: Number(m.consensus_timestamp) };
     if (j.chain === "sepolia") {
@@ -76,6 +115,7 @@ export async function loadFeed(): Promise<Feed> {
     if (j.kind === "config") { if (!config) config = { ...j, ...meta }; }
     else decisions.push({ ...j, kind: "decision", ...meta });
   }
+  if (sepolia.config?.pool) sepolia.live = await evmTick(sepolia.config.pool);
   return { topic: TOPIC, pool: POOL, live, decisions, config, sepolia, other, fetchedAt: Date.now() / 1000 };
 }
 

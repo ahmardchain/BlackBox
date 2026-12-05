@@ -106,7 +106,7 @@ const TICK_LINES = Array.from({ length: TICKS }, (_, i) => {
   return { x1: 120 + r1 * Math.cos(a), y1: 125 - r1 * Math.sin(a), x2: 120 + r2 * Math.cos(a), y2: 125 - r2 * Math.sin(a) };
 });
 
-export function RangeGauge({ tick, range }: { tick: number; range: [number, number] }) {
+export function RangeGauge({ tick, range, price = tickToHbarUsd, digits = 4 }: { tick: number; range: [number, number]; price?: (t: number) => number; digits?: number }) {
   const reduce = useReducedMotion();
   const raw = (range[1] - tick) / (range[1] - range[0]);           // 0 = bottom of range (cheapest HBAR), 1 = top
   const inRange = raw >= 0 && raw < 1;
@@ -146,9 +146,9 @@ export function RangeGauge({ tick, range }: { tick: number; range: [number, numb
         </div>
       </div>
       <div className="flex justify-between text-[12px]">
-        <span className="cb-faint">low <b className="text-[var(--cb-text)]">${tickToHbarUsd(range[1]).toFixed(4)}</b></span>
-        <span className="cb-faint">now <b className="text-[var(--cb-text)]">${tickToHbarUsd(tick).toFixed(4)}</b></span>
-        <span className="cb-faint">high <b className="text-[var(--cb-text)]">${tickToHbarUsd(range[0]).toFixed(4)}</b></span>
+        <span className="cb-faint">low <b className="text-[var(--cb-text)]">${price(range[1]).toFixed(digits)}</b></span>
+        <span className="cb-faint">now <b className="text-[var(--cb-text)]">${price(tick).toFixed(digits)}</b></span>
+        <span className="cb-faint">high <b className="text-[var(--cb-text)]">${price(range[0]).toFixed(digits)}</b></span>
       </div>
       <div className="grid gap-1" aria-live="polite">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: inRange ? undefined : "var(--cb-down)" }}>
