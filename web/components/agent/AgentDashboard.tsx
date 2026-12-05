@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MotionConfig, motion } from "motion/react";
 import { ArrowUpRight, BadgeCheck, ExternalLink, Fingerprint, MessageSquarePlus, ScrollText, ShieldCheck, UserCheck } from "lucide-react";
-import { CORBEL_STYLE, Count } from "@/components/ui/corbel-sales-dashboard";
+import { CORBEL_STYLE, Count } from "@/components/ui/corbel";
 import { etherscan, hashscan, tickToHbarUsd, tickToWethUsd, type DecisionRecord, type Feed } from "@/lib/feed";
 import { useMounted } from "@/lib/utils";
 import { UNIVERSAL_RESOLVER } from "@/lib/ens";
@@ -360,7 +360,7 @@ function Dashboard({ initial, keeper: wanted = null }: { initial: Feed | null; k
             )}
           </div>
 
-          <p className="cb-faint mt-8 text-center text-[11px]">Testnet only. Agent orb, thinking trace and chat are Blackbox&apos;s own components, styled after AI components on 21st.dev.</p>
+          <p className="cb-faint mt-8 text-center text-[11px]">Testnet only. Styles, counters and cards from <a className="underline" href="https://21st.dev/@codeandchill/components/corbel-sales-dashboard" target="_blank" rel="noreferrer">Corbel by Code and Chill</a> (MIT, via 21st.dev). Agent orb, thinking trace and chat are Blackbox&apos;s own code, styled after AI components on 21st.dev.</p>
         </main>
       </div>
     </MotionConfig>

@@ -1,11 +1,12 @@
 "use client";
 // Blackbox's dashboard pieces in the Corbel look (21st.dev). Every number comes from the keeper's HCS records or the
 // live pool price on the Hedera mirror node; nothing here is sample data.
-// The gauge and tiles are adapted from Corbel's Gauge and KpiTile (components/ui/corbel-sales-dashboard.tsx).
+// The gauge and tiles are adapted from Corbel's Gauge and KpiTile (Code and Chill,
+// https://21st.dev/@codeandchill/components/corbel-sales-dashboard, MIT). See THIRD_PARTY_NOTICES.md.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from "motion/react";
 import { Bot, Check, CircleSlash, ExternalLink, Hand, HelpCircle, ListChecks, ShieldCheck, Sparkles, TriangleAlert, X } from "lucide-react";
-import { Count, InfoDot, Land, IN_OUT, BACK, EXPO } from "@/components/ui/corbel-sales-dashboard";
+import { Count, InfoDot, Land, IN_OUT, BACK, EXPO } from "@/components/ui/corbel";
 import { hashscan, tickToHbarUsd, type ConfigRecord, type DecisionRecord } from "@/lib/feed";
 import { useMounted } from "@/lib/utils";
 

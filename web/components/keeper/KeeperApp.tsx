@@ -1,11 +1,11 @@
 "use client";
-// Blackbox's dashboard, in the Corbel layout from 21st.dev: a dock, pill tabs, stat tiles, a gauge and a side sheet.
+// Blackbox's dashboard, in the Corbel layout (Code and Chill, via 21st.dev; see THIRD_PARTY_NOTICES.md): a dock, pill tabs, stat tiles, a gauge and a side sheet.
 // Data: the keeper's HCS decision log and the live pool price (Hedera mirror node, every 15 s), plus the keeper's own
 // control endpoint for open approval requests (every 5 s, when reachable).
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { ExternalLink, LayoutGrid, ScrollText, ShieldCheck } from "lucide-react";
-import { CORBEL_STYLE, Count, Land, PillTabs, RiseTitle, Sheet, EXPO } from "@/components/ui/corbel-sales-dashboard";
+import { CORBEL_STYLE, Count, Land, PillTabs, RiseTitle, Sheet, EXPO } from "@/components/ui/corbel";
 import { KEEPER_URL, hashscan, openRequest, tickToHbarUsd, type Feed } from "@/lib/feed";
 import { useMounted } from "@/lib/utils";
 import ApprovalCard, { type KeeperPending } from "../ApprovalCard";
@@ -200,7 +200,7 @@ export default function KeeperApp({ initial }: { initial: Feed | null }) {
             <footer className="cb-faint mt-8 text-[12px]">
               Data: Hedera mirror node (decision log on topic <a className="underline" href={hashscan.topic(feed.topic)} target="_blank" rel="noreferrer">{feed.topic}</a> and the live pool price), refreshed every 15 seconds.
               {owner && <> Owner <a className="underline" href={hashscan.account(owner.accountId)} target="_blank" rel="noreferrer">{owner.accountId}</a>.</>}
-              {" "}Layout: the Corbel dashboard (Code and Chill, via 21st.dev).
+              {" "}Layout and styles: <a className="underline" href="https://21st.dev/@codeandchill/components/corbel-sales-dashboard" target="_blank" rel="noreferrer">Corbel by Code and Chill</a> (MIT, via 21st.dev).
               {err && <span style={{ color: "var(--cb-down)" }}> Last refresh failed: {err}</span>}
             </footer>
           </main>

@@ -3,7 +3,7 @@
 // (same feed as the dashboard). Nothing is sample data.
 import { MotionConfig, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Eye, Scale, ListChecks, Sparkles, ShieldCheck, UserCheck, Zap, ScrollText } from "lucide-react";
-import { CORBEL_STYLE, EXPO } from "@/components/ui/corbel-sales-dashboard";
+import { CORBEL_STYLE, EXPO } from "@/components/ui/corbel";
 import { hashscan, etherscan, tickToHbarUsd, type Feed, type DecisionRecord } from "@/lib/feed";
 import { useMounted } from "@/lib/utils";
 import { usd, ago, vsHold, StatusTag } from "@/components/keeper/parts";
@@ -279,6 +279,7 @@ export default function Landing({ feed }: { feed: Feed | null }) {
           <div className="cb-muted mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-8 text-[13px] sm:px-8">
             <span>Blackbox · built for ETHGlobal Agentic Markets</span>
             <span>Testnet only. Not financial advice.</span>
+            <span>Styles from <a className="underline hover:text-[var(--cb-text)]" href="https://21st.dev/@codeandchill/components/corbel-sales-dashboard" target="_blank" rel="noreferrer">Corbel by Code and Chill</a> (MIT).</span>
             <a className="ml-auto hover:text-[var(--cb-text)]" href={REPO} target="_blank" rel="noreferrer">Source on GitHub</a>
           </div>
         </footer>

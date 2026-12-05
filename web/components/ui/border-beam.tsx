@@ -1,5 +1,6 @@
 "use client"
-// Source: https://github.com/magicuidesign/magicui (MIT, Magic UI). Found via 21st.dev.
+// Copied from Magic UI: https://github.com/magicuidesign/magicui (MIT, Copyright (c) Magic UI; licence text in
+// THIRD_PARTY_NOTICES.md). Found via 21st.dev.
 import { motion, type MotionStyle, type Transition } from "motion/react"
 
 import { cn } from "@/lib/utils"
