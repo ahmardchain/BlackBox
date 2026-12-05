@@ -1,0 +1,64 @@
+name: Tester feedback
+description: You tried the Blackbox demo. Tell us what you think. Honest answers help most.
+title: "Feedback: "
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Blackbox. It takes about 3 minutes. Everything here is public, so don't paste keys or private info.
+        Demo: https://blackbox-keeper.vercel.app/dashboard?keeper=keeper1.blackbox.eth
+  - type: dropdown
+    id: who
+    attributes:
+      label: Which best describes you?
+      options:
+        - I provide liquidity on a DEX (SaucerSwap, Uniswap or similar)
+        - I've tried LPing but stopped
+        - Developer / builder, not an LP
+        - Just curious
+    validations:
+      required: true
+  - type: dropdown
+    id: clear
+    attributes:
+      label: After reading the latest decision, did you understand why the agent did what it did?
+      options:
+        - Yes, clearly
+        - Mostly
+        - Not really
+    validations:
+      required: true
+  - type: dropdown
+    id: trust
+    attributes:
+      label: Would you let an agent like this manage a real position of yours, with guardrails and approvals?
+      options:
+        - "Yes"
+        - Maybe, with a small amount first
+        - "No"
+    validations:
+      required: true
+  - type: dropdown
+    id: pay
+    attributes:
+      label: "Would you pay a fee of 10% of gains (only when it beats just holding)?"
+      options:
+        - "Yes"
+        - Yes, but a lower fee
+        - "No"
+        - Not sure
+  - type: textarea
+    id: best
+    attributes:
+      label: What was most useful or convincing?
+  - type: textarea
+    id: missing
+    attributes:
+      label: What's confusing, missing or would stop you from using it?
+    validations:
+      required: true
+  - type: input
+    id: contact
+    attributes:
+      label: Handle (optional, X / Discord / Telegram) if we may follow up
