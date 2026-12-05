@@ -33,7 +33,7 @@ describe("Agent Kit integration", () => {
     const rg = s.decision.chosen.range!;
     expect(calls).toEqual([`move:RECENTER,516,${rg.tickLower},${rg.tickUpper}`]);
     const rec = JSON.parse(logged[0]);
-    expect(rec).toMatchObject({ p: "rangekeeper/1", status: "executed", act: "RECENTER", pos: "516", tx: ["0xaaa", "0xbbb"], newPos: "999" });
+    expect(rec).toMatchObject({ p: "blackbox/1", status: "executed", act: "RECENTER", pos: "516", tx: ["0xaaa", "0xbbb"], newPos: "999" });
     expect(Buffer.byteLength(logged[0])).toBeLessThanOrEqual(1024);
   });
 

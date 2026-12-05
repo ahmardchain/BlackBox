@@ -15,7 +15,9 @@ import type { ExecResult, ExecOpts, HederaExecutor } from "./execute.js";
 import { guardReasons } from "../../keeper/guard.js";
 
 export const RK_EXECUTE_TOOL = "rangekeeper_execute_decision_tool";
-export const PROTOCOL = "rangekeeper/1";
+export const PROTOCOL = "blackbox/1";
+/** Earlier records on the topic were written as rangekeeper/1 (the project's former name); readers accept both. */
+export const PROTOCOLS = ["blackbox/1", "rangekeeper/1"] as const;
 
 export interface StoredDecision { id: string; at: number; tokenSN: bigint; tick: number; range: [number, number]; decision: Decision; choice: Choice; approvedBy?: string }
 

@@ -62,7 +62,7 @@ function report(r: any) {
 
 async function postConfig(st: EvmKeeperState) {
   if (!st.topicId || !hcs) return;
-  const cfg = { p: "rangekeeper/1", kind: "config", agent: st.agent, chain: CHAIN, owner: { evm: u.me }, pool: st.pool,
+  const cfg = { p: "blackbox/1", kind: "config", agent: st.agent, chain: CHAIN, owner: { evm: u.me }, pool: st.pool,
     pos: st.positions[st.positions.length - 1], guardrails, llm: llmFromEnv()?.model ?? "none (rules only)",
     approvals: "owner CLI on the keeper host", contracts: { npm: A.npm, swapRouter02: A.swapRouter02, factory: A.factory }, t: new Date().toISOString() };
   const r = await submitMessage(hcs, st.topicId, JSON.stringify(cfg));

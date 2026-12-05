@@ -67,7 +67,7 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
 async function postConfig() {
   const st = loadState(statePath);
   if (!st?.topicId) return;
-  const cfg = { p: "rangekeeper/1", kind: "config", agent: st.agent, chain: "hedera-testnet", owner: { accountId: acct.accountId, evm: ss.me },
+  const cfg = { p: "blackbox/1", kind: "config", agent: st.agent, chain: "hedera-testnet", owner: { accountId: acct.accountId, evm: ss.me },
     pool: st.poolId, pos: st.positions[st.positions.length - 1], guardrails, llm: llmFromEnv()?.model ?? "none (rules only)",
     approvals: "owner wallet signature (EIP-191) verified by the keeper, or the owner CLI" };
   const key = JSON.stringify({ ...cfg, pos: undefined });
@@ -134,7 +134,7 @@ if (cmd === "adopt") {
   const agent = process.env.RK_AGENT_NAME ?? "keeper1.rangekeeper.eth";
   let topicId = process.env.RK_HCS_TOPIC;
   if (!topicId) {
-    const t = await createTopic(client, `rangekeeper/1 decision log for ${agent}`, key);
+    const t = await createTopic(client, `blackbox/1 decision log for ${agent}`, key);
     topicId = t.topicId;
     console.log(`created HCS topic ${topicId} (submit key = keeper key): ${hashscanSdkTx(t.txId)}`);
   }

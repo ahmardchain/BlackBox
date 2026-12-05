@@ -1,5 +1,7 @@
 // Everything on the dashboard comes from public Hedera data: the keeper's HCS decision log and the live pool state,
 // both read from the mirror node. No keys, no private API.
+/** Record tags: blackbox/1 now; rangekeeper/1 for records written before the project was renamed. */
+const PROTOCOLS: unknown[] = ["blackbox/1", "rangekeeper/1"];
 export const MIRROR = process.env.NEXT_PUBLIC_HEDERA_MIRROR ?? "https://testnet.mirrornode.hedera.com";
 export const TOPIC = process.env.NEXT_PUBLIC_RK_TOPIC ?? "0.0.11735558";
 export const POOL = process.env.NEXT_PUBLIC_RK_POOL ?? "0.0.9283328";
@@ -34,7 +36,7 @@ export interface Feed {
   decisions: DecisionRecord[];                      // Hedera (SaucerSwap) decisions, newest first
   config: ConfigRecord | null;                      // latest Hedera config
   sepolia: { decisions: DecisionRecord[]; config: (Omit<ConfigRecord, "owner"> & { owner: { evm: string } }) | null; live: { tick: number; at: number } | null };   // Uniswap v3 keeper, same topic
-  other: number;                                    // messages on the topic that are not rangekeeper/1 records
+  other: number;                                    // messages on the topic that are not Blackbox records (blackbox/1, or rangekeeper/1 from before the rename)
   fetchedAt: number;
 }
 
@@ -105,7 +107,7 @@ export async function loadFeed(): Promise<Feed> {
   for (const m of msgs) {
     let j: any;
     try { j = JSON.parse(m.text); } catch { other++; continue; }
-    if (j?.p !== "rangekeeper/1") { other++; continue; }
+    if (!PROTOCOLS.includes(j?.p)) { other++; continue; }
     const meta = { seq: m.sequence_number, ts: m.consensus_timestamp, at: Number(m.consensus_timestamp) };
     if (j.chain === "sepolia") {
       if (j.kind === "config") { if (!sepolia.config) sepolia.config = { ...j, ...meta }; }
