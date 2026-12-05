@@ -15,6 +15,7 @@ import { DEFAULT_GUARDRAILS, type Guardrails } from "../src/engine/decide.js";
 import { fileURLToPath } from "node:url";
 import { resolve, dirname } from "node:path";
 import { syncEnsPosition } from "../src/ens/sync.js";
+import { hederaApprovalTx } from "../src/keeper/inbox.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const statePath = process.env.RK_STATE ?? resolve(here, "../state/hedera.json");
@@ -64,13 +65,31 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
   return p;
 }
 
+const APPROVALS = "owner wallet: a self-sent tx carrying the approval text (from the dashboard), an EIP-191 signature to the keeper, or the owner CLI";
+
+/**
+ * Approval inbox: while a request is open, look for a transaction from the owner's wallet whose calldata is the exact
+ * approval text (sent from the dashboard with any browser wallet). Found -> run the approved move, citing that tx.
+ */
+async function checkInbox() {
+  const p = pendingInfo();
+  if (!p || Date.now() / 1000 > p.expiresAt) return;
+  const hit = await hederaApprovalTx(ss.me, p.at - 5, p.message);
+  if (!hit) return;
+  console.log(`\napproval for ${p.decisionId}: owner tx https://hashscan.io/testnet/transaction/${hit.hash}`);
+  const r: any = await approve(deps(), p.decisionId, `owner ${ss.me} (wallet tx ${hit.hash})`);
+  console.log(`  ${r.status} ${r.error ?? ""}`);
+  for (const s of r.exec?.steps ?? []) console.log(`  tx: ${s.name}: ${s.hashscan}`);
+  if (r.hcs) console.log(`  HCS #${r.hcs.sequence}: ${hashscanSdkTx(r.hcs.txId)}`);
+}
+
 /** Public, auditable config: owner, pool, guardrails and LLM backend go to the HCS topic (again only when they change). */
 async function postConfig() {
   const st = loadState(statePath);
   if (!st?.topicId) return;
   const cfg = { p: "blackbox/1", kind: "config", agent: st.agent, chain: "hedera-testnet", owner: { accountId: acct.accountId, evm: ss.me },
     pool: st.poolId, pos: st.positions[st.positions.length - 1], guardrails, llm: llmFromEnv()?.model ?? "none (rules only)",
-    approvals: "owner wallet signature (EIP-191) verified by the keeper, or the owner CLI" };
+    approvals: APPROVALS };
   const key = JSON.stringify({ ...cfg, pos: undefined });
   if (st.lastConfig === key) return;
   const r = await submitMessage(client, st.topicId, JSON.stringify({ ...cfg, t: new Date().toISOString() }));
@@ -147,6 +166,7 @@ if (cmd === "adopt") {
   const every = Number(args[0] ?? 60) * 1000;
   await postConfig();
   serveControl(Number(process.env.RK_CONTROL_PORT ?? 8787));
+  setInterval(() => serial(checkInbox).catch((e) => console.error(`approval inbox: ${e.message}`)), 15_000);
   for (;;) {
     try { report(await serial(() => cycle(deps()))); } catch (e: any) { console.error(`cycle failed: ${e.message}`); }
     const st = loadState(statePath);                         // keep the keeper's ENS name pointing at the live position

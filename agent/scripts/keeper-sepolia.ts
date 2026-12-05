@@ -15,6 +15,8 @@ import { llmFromEnv } from "../src/engine/llm.js";
 import { DEFAULT_GUARDRAILS, type Guardrails } from "../src/engine/decide.js";
 import { ethers } from "ethers";
 import { syncEnsPosition } from "../src/ens/sync.js";
+import { approvalMessage } from "../src/keeper/approvals.js";
+import { evmApprovalTx } from "../src/keeper/inbox.js";
 import { fileURLToPath } from "node:url";
 import { resolve, dirname } from "node:path";
 
@@ -65,9 +67,37 @@ async function postConfig(st: EvmKeeperState) {
   if (!st.topicId || !hcs) return;
   const cfg = { p: "blackbox/1", kind: "config", agent: st.agent, chain: CHAIN, owner: { evm: u.me }, pool: st.pool,
     pos: st.positions[st.positions.length - 1], guardrails, llm: llmFromEnv()?.model ?? "none (rules only)",
-    approvals: "owner CLI on the keeper host", contracts: { npm: A.npm, swapRouter02: A.swapRouter02, factory: A.factory }, t: new Date().toISOString() };
+    approvals: "owner wallet: a self-sent tx carrying the approval text (from the dashboard), or the owner CLI", contracts: { npm: A.npm, swapRouter02: A.swapRouter02, factory: A.factory }, t: new Date().toISOString() };
   const r = await submitMessage(hcs, st.topicId, JSON.stringify(cfg));
   console.log(`sepolia config posted to HCS #${r.sequence}: ${hashscanSdkTx(r.txId)}`);
+}
+
+/**
+ * Approval inbox (see src/keeper/inbox.ts): while a request is open, scan new Sepolia blocks for a transaction from the
+ * owner's wallet whose calldata is the exact approval text. Found -> run the approved move, citing that tx.
+ */
+let scanned = 0;
+let busy = false;
+async function checkInbox() {
+  const st = loadState<EvmKeeperState>(statePath);
+  const s = st?.pending ? st.decisions[st.pending] : undefined;
+  if (!st || !s || Date.now() / 1000 > s.at + 600) return;
+  const message = approvalMessage({ decisionId: s.id, action: s.choice.action, tokenSN: s.tokenSN.toString(), agent: st.agent, topicId: st.topicId ?? "" });
+  const head = await u.provider.getBlockNumber();
+  const from = Math.max(scanned + 1, head - Math.ceil((Date.now() / 1000 - s.at) / 12) - 3);
+  const hit = await evmApprovalTx(u.provider, u.me, from, head, message);
+  scanned = head;
+  if (!hit) return;
+  console.log(`\napproval for ${s.id}: owner tx https://sepolia.etherscan.io/tx/${hit.hash}`);
+  const r: any = await evmApprove(deps(), s.id, `owner ${u.me} (wallet tx ${hit.hash})`);
+  console.log(`  ${r.status} ${r.error ?? ""}`);
+  for (const x of r.exec?.steps ?? []) console.log(`  tx: ${x.name}: ${x.etherscan}`);
+  if (r.hcs) console.log(`  HCS #${r.hcs.sequence}: ${hashscanSdkTx(r.hcs.txId)}`);
+}
+async function guarded(fn: () => Promise<unknown>) {
+  if (busy) return;
+  busy = true;
+  try { await fn(); } finally { busy = false; }
 }
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -98,8 +128,11 @@ if (cmd === "adopt") {
   report(await evmCycle(deps()));
 } else if (cmd === "loop") {
   const every = Number(args[0] ?? 120) * 1000;
+  setInterval(() => guarded(checkInbox).catch((e) => console.error(`approval inbox: ${e.message}`)), 20_000);
   for (;;) {
-    try { report(await evmCycle(deps())); } catch (e: any) { console.error(`cycle failed: ${e.message}`); }
+    while (busy) await new Promise((r) => setTimeout(r, 1000));
+    busy = true;
+    try { report(await evmCycle(deps())); } catch (e: any) { console.error(`cycle failed: ${e.message}`); } finally { busy = false; }
     const st = loadState<EvmKeeperState>(statePath);         // keep the keeper's ENS name pointing at the live position
     if (st?.positions.length) await syncEnsPosition(st.agent, st.positions[st.positions.length - 1], "sepolia", "Uniswap v3 USDC/WETH 0.05%", (m) => console.log(`  · ${m}`));
     await new Promise((r) => setTimeout(r, every));
