@@ -1,37 +1,25 @@
 {
   "kind": "owner setup: consolidate into one demo position (NOT an agent decision)",
-  "when": "2026-12-04T22:44:41.102Z",
+  "when": "2026-12-05T10:37:30.279Z",
   "poolId": "0.0.9283328",
-  "from": "519",
-  "newTokenSN": "520",
+  "from": "521",
+  "newTokenSN": "526",
   "range": [
-    39120,
-    39420
+    39720,
+    40020
   ],
-  "tickAtMint": 39250,
-  "targetUsd": 75,
+  "tickAtMint": 39870,
+  "targetUsd": 50,
   "steps": [
     {
-      "name": "withdraw #519 (all liquidity + fees)",
-      "tx": "0xdfd0bd3cebad40828160bf315de35b808786ac06dfc2333a5ba8fde542b8de74",
-      "hashscan": "https://hashscan.io/testnet/transaction/0xdfd0bd3cebad40828160bf315de35b808786ac06dfc2333a5ba8fde542b8de74",
-      "gasHbar": 1.7617482
-    },
-    {
-      "name": "swap HBAR -> USDC for the shortfall",
-      "tx": "0x23fac822510cb831168482b703e80a6c331133f5d30a3c042259f37f1803bf72",
-      "hashscan": "https://hashscan.io/testnet/transaction/0x23fac822510cb831168482b703e80a6c331133f5d30a3c042259f37f1803bf72",
-      "gasHbar": 0.3544272
-    },
-    {
-      "name": "mint demo position #520 in [39120, 39420)",
-      "tx": "0x8782f62ba8491db5e25fafd5cb92413cc60995b2956883a69afc494fc9407b8a",
-      "hashscan": "https://hashscan.io/testnet/transaction/0x8782f62ba8491db5e25fafd5cb92413cc60995b2956883a69afc494fc9407b8a",
-      "gasHbar": 1.2113712
+      "name": "mint demo position #526 in [39720, 40020)",
+      "tx": "0x6f86d85f8940226d87f0f3c76afeb86925bb20ac2908eadfab878f85ebd04b61",
+      "hashscan": "https://hashscan.io/testnet/transaction/0x6f86d85f8940226d87f0f3c76afeb86925bb20ac2908eadfab878f85ebd04b61",
+      "gasHbar": 1.33466464
     }
   ],
   "walletAfter": {
-    "usdc": 12.370671,
-    "hbar": 39.2727689
+    "usdc": 48.14388,
+    "hbar": 13.42220509
   }
 }
