@@ -60,8 +60,8 @@ export interface LedgerInput {
   swaps: SwapRecord[];                // keeper ratio/exit swaps (from receipts)
   positionNow: { amount0: number; amount1: number };   // current principal, human units
   uncollected: Raw2;
-  gasHbar: number;                    // keeper gas since adoption
-  usd0: number; usd1: number; hbarNetworkUsd: number; priceSource: string;
+  gasNative: number;                  // keeper gas since adoption, in the chain's gas token (HBAR or ETH)
+  usd0: number; usd1: number; nativeUsd: number; priceSource: string;   // nativeUsd: USD per gas token
 }
 
 export function ledgerScore(i: LedgerInput): Score {
@@ -85,6 +85,6 @@ export function ledgerScore(i: LedgerInput): Score {
     withdrawn: { amount0: out0, amount1: out1 },
     feesClaimed: { amount0: fee0, amount1: fee1 },
     feesUncollected: { amount0: h0(i.uncollected.amount0), amount1: h1(i.uncollected.amount1) },
-    costsUsd: i.gasHbar * i.hbarNetworkUsd,
+    costsUsd: i.gasNative * i.nativeUsd,
   });
 }

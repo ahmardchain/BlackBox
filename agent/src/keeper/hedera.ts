@@ -29,10 +29,10 @@ export interface KeeperState {
 const replacer = (_k: string, v: unknown) => (typeof v === "bigint" ? { $big: v.toString() } : v);
 const reviver = (_k: string, v: any) => (v && typeof v === "object" && "$big" in v ? BigInt(v.$big) : v);
 
-export function loadState(path: string): KeeperState | undefined {
+export function loadState<T = KeeperState>(path: string): T | undefined {
   return existsSync(path) ? JSON.parse(readFileSync(path, "utf8"), reviver) : undefined;
 }
-export function saveState(path: string, s: KeeperState) {
+export function saveState(path: string, s: { decisions: Record<string, StoredDecision>; pending?: string }) {
   mkdirSync(dirname(path), { recursive: true });
   // keep the file small: only the last 50 decisions
   const ids = Object.keys(s.decisions).sort((a, b) => s.decisions[a].at - s.decisions[b].at);
@@ -69,8 +69,8 @@ async function scoreFor(d: KeeperDeps, st: KeeperState, snap: HederaSnapshot): P
   return ledgerScore({
     pair: snap.pair, chain, swaps: st.actions.flatMap((a) => (a.swapped ? [a.swapped] : [])),
     positionNow: snap.amounts, uncollected: snap.position.liquidity > 0n ? await uncollectedFees(d.ss, cur) : { amount0: 0n, amount1: 0n },
-    gasHbar: st.actions.reduce((s, a) => s + a.gasHbar, 0),
-    usd0: snap.usd.usd0, usd1: snap.usd.usd1, hbarNetworkUsd: snap.usd.hbarNetworkUsd, priceSource: snap.usd.source,
+    gasNative: st.actions.reduce((s, a) => s + a.gasHbar, 0),
+    usd0: snap.usd.usd0, usd1: snap.usd.usd1, nativeUsd: snap.usd.hbarNetworkUsd, priceSource: snap.usd.source,
   });
 }
 

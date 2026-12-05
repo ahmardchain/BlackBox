@@ -12,6 +12,7 @@ import {
 import type { Candidate, Decision } from "../../engine/decide.js";
 import type { Choice } from "../../engine/llm.js";
 import type { ExecResult, ExecOpts, HederaExecutor } from "./execute.js";
+import { guardReasons } from "../../keeper/guard.js";
 
 export const RK_EXECUTE_TOOL = "rangekeeper_execute_decision_tool";
 export const PROTOCOL = "rangekeeper/1";
@@ -70,12 +71,7 @@ export class GuardrailPolicy extends AbstractPolicy {
 
   protected shouldBlockPostParamsNormalization(p: PostParamsNormalizationParams<Params, Normalised>): boolean {
     const { stored, action, candidate } = p.normalisedParams;
-    const reasons: string[] = [];
-    if (!stored.decision.allowed.includes(action)) reasons.push(`${action} is not in the allowed list [${stored.decision.allowed.join(", ")}]`);
-    if (candidate.blockedBy.length) reasons.push(...candidate.blockedBy);
-    if (stored.choice.action !== action) reasons.push(`the chosen action was ${stored.choice.action}, not ${action}`);
-    if (candidate.needsApproval && !stored.approvedBy) reasons.push("this move is above your ask-me threshold and has not been approved");
-    if (this.now() - stored.at > this.maxAgeSec) reasons.push(`decision is ${Math.round((this.now() - stored.at) / 60)} min old; re-run the engine`);
+    const reasons = guardReasons(stored, action, candidate, this.now(), this.maxAgeSec);
     if (reasons.length) { this.description = reasons.join("; "); return true; }
     return false;
   }

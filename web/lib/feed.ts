@@ -28,8 +28,9 @@ export interface ConfigRecord {
 export interface Feed {
   topic: string; pool: string;
   live: { tick: number; at: number } | null;
-  decisions: DecisionRecord[];                      // newest first
-  config: ConfigRecord | null;                      // latest
+  decisions: DecisionRecord[];                      // Hedera (SaucerSwap) decisions, newest first
+  config: ConfigRecord | null;                      // latest Hedera config
+  sepolia: { decisions: DecisionRecord[]; config: (Omit<ConfigRecord, "owner"> & { owner: { evm: string } }) | null };   // Uniswap v3 keeper, same topic
   other: number;                                    // messages on the topic that are not rangekeeper/1 records
   fetchedAt: number;
 }
@@ -61,15 +62,21 @@ export async function loadFeed(): Promise<Feed> {
   const [msgs, live] = await Promise.all([topicMessages(), liveTick()]);
   const decisions: DecisionRecord[] = [];
   let config: ConfigRecord | null = null, other = 0;
+  const sepolia: Feed["sepolia"] = { decisions: [], config: null };
   for (const m of msgs) {
     let j: any;
     try { j = JSON.parse(b64(m.message)); } catch { other++; continue; }
     if (j?.p !== "rangekeeper/1") { other++; continue; }
     const meta = { seq: m.sequence_number, ts: m.consensus_timestamp, at: Number(m.consensus_timestamp) };
+    if (j.chain === "sepolia") {
+      if (j.kind === "config") { if (!sepolia.config) sepolia.config = { ...j, ...meta }; }
+      else sepolia.decisions.push({ ...j, kind: "decision", ...meta });
+      continue;
+    }
     if (j.kind === "config") { if (!config) config = { ...j, ...meta }; }
     else decisions.push({ ...j, kind: "decision", ...meta });
   }
-  return { topic: TOPIC, pool: POOL, live, decisions, config, other, fetchedAt: Date.now() / 1000 };
+  return { topic: TOPIC, pool: POOL, live, decisions, config, sepolia, other, fetchedAt: Date.now() / 1000 };
 }
 
 /** An approval request is open if no later record answered it and it is under 10 minutes old. */
@@ -79,6 +86,11 @@ export function openRequest(f: Feed, now = Date.now() / 1000): DecisionRecord | 
   const answered = f.decisions.some((d) => d.at > ask.at && d.id === ask.id && d.status !== "awaiting-approval");
   return answered ? null : ask;
 }
+
+export const etherscan = {
+  tx: (hash: string) => `https://sepolia.etherscan.io/tx/${hash}`,
+  address: (a: string) => `https://sepolia.etherscan.io/address/${a}`,
+};
 
 export const hashscan = {
   tx: (hash: string) => `https://hashscan.io/testnet/transaction/${hash}`,

@@ -1,0 +1,58 @@
+{
+  "when": "2026-12-05T03:15:41.167Z",
+  "owner": "0x5Fd947F862829B993b5C32A8C90A9587F72b3bEe",
+  "pool": "0x3289680dD4d6C10bb19b899729cda5eEF58AEfF1",
+  "fee": 500,
+  "tokenId": "235348",
+  "mintBlock": 12273485,
+  "steps": [
+    {
+      "name": "wrap ETH -> WETH",
+      "tx": "0x4edfc37bcb3add873113644ebd2a77f3d9cb3d81031bba44d008f84046816b3d",
+      "etherscan": "https://sepolia.etherscan.io/tx/0x4edfc37bcb3add873113644ebd2a77f3d9cb3d81031bba44d008f84046816b3d"
+    },
+    {
+      "name": "mint demo position",
+      "tx": "0x70f376cc491ded8f763bfdc5a65c2635fa009826f46ef898bf8514fd22213240",
+      "etherscan": "https://sepolia.etherscan.io/tx/0x70f376cc491ded8f763bfdc5a65c2635fa009826f46ef898bf8514fd22213240",
+      "tokenId": "235348",
+      "tickLower": 168700,
+      "tickUpper": 168770,
+      "poolTick": 168733
+    },
+    {
+      "name": "position read back",
+      "position": {
+        "token0": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "token1": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+        "fee": 500,
+        "tickLower": 168700,
+        "tickUpper": 168770,
+        "liquidity": "375943831806292",
+        "tokensOwed0": "0",
+        "tokensOwed1": "0"
+      }
+    }
+  ],
+  "firstAttempt": {
+    "note": "first run of setup-sepolia-position.ts: wrap and swap succeeded, the mint reverted (gas only); the second run (steps) wrapped a little more and minted",
+    "steps": [
+      {
+        "name": "wrap ETH -> WETH",
+        "tx": "0xf09b36f78d1d4d7e28c02334d66e0122e37c1a9c5d9cf321b75fe45ebe327b55",
+        "etherscan": "https://sepolia.etherscan.io/tx/0xf09b36f78d1d4d7e28c02334d66e0122e37c1a9c5d9cf321b75fe45ebe327b55"
+      },
+      {
+        "name": "swap WETH -> USDC in the 0.05% pool",
+        "tx": "0x704bdc154c12fc832e68314bbb143387d209c1f45da4badb2f00c3333e6f2822",
+        "etherscan": "https://sepolia.etherscan.io/tx/0x704bdc154c12fc832e68314bbb143387d209c1f45da4badb2f00c3333e6f2822"
+      },
+      {
+        "name": "mint (REVERTED)",
+        "tx": "0x84cf3faed1bf7ecef55e9ef8bb7e80b65c34264201ca8a90a00316e845e2fe12",
+        "etherscan": "https://sepolia.etherscan.io/tx/0x84cf3faed1bf7ecef55e9ef8bb7e80b65c34264201ca8a90a00316e845e2fe12",
+        "status": 0
+      }
+    ]
+  }
+}

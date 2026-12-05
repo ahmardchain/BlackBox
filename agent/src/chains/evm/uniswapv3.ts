@@ -61,10 +61,11 @@ export class UniswapV3 {
     if ((await t.allowance(this.me, spender)) >= amount) return undefined;
     return (await (await t.approve(spender, ethers.MaxUint256)).wait())!;
   }
-  async swapExactIn(tokenIn: string, tokenOut: string, fee: number, amountIn: bigint) {
+  /** Swap through SwapRouter02; the output always goes to the owner. minOut = 0 is for the spike only. */
+  async swapExactIn(tokenIn: string, tokenOut: string, fee: number, amountIn: bigint, minOut = 0n) {
     await this.ensureAllowance(tokenIn, this.addrs.swapRouter02, amountIn);
     const r = new ethers.Contract(this.addrs.swapRouter02, ROUTER02_ABI, this.wallet);
-    return (await (await r.exactInputSingle({ tokenIn, tokenOut, fee, recipient: this.me, amountIn, amountOutMinimum: 0, sqrtPriceLimitX96: 0 })).wait())!;
+    return (await (await r.exactInputSingle({ tokenIn, tokenOut, fee, recipient: this.me, amountIn, amountOutMinimum: minOut, sqrtPriceLimitX96: 0 })).wait())!;
   }
   async mint(p: { token0: string; token1: string; fee: number; tickLower: number; tickUpper: number; amount0: bigint; amount1: bigint }) {
     await this.ensureAllowance(p.token0, this.addrs.npm, p.amount0);
@@ -85,6 +86,22 @@ export class UniswapV3 {
       i.encodeFunctionData("collect", [{ tokenId, recipient: this.me, amount0Max: MAX, amount1Max: MAX }]),
     ];
     return (await (await this.npm.multicall(data)).wait())!;
+  }
+  /** Close a position in ONE tx: remove all liquidity, collect principal + fees to the owner, burn the empty NFT. */
+  async closePosition(tokenId: bigint, liquidity: bigint) {
+    const i = this.npm.interface, MAX = (1n << 128n) - 1n, deadline = Math.floor(Date.now() / 1000) + 600;
+    const data = [
+      ...(liquidity > 0n ? [i.encodeFunctionData("decreaseLiquidity", [{ tokenId, liquidity, amount0Min: 0, amount1Min: 0, deadline }])] : []),
+      i.encodeFunctionData("collect", [{ tokenId, recipient: this.me, amount0Max: MAX, amount1Max: MAX }]),
+      i.encodeFunctionData("burn", [tokenId]),
+    ];
+    return (await (await this.npm.multicall(data)).wait())!;
+  }
+  /** Fees owed right now (exact): static collect() as the owner. */
+  async uncollected(tokenId: bigint) {
+    const MAX = (1n << 128n) - 1n;
+    const r = await this.npm.collect.staticCall({ tokenId, recipient: this.me, amount0Max: MAX, amount1Max: MAX }, { from: this.me });
+    return { amount0: r[0] as bigint, amount1: r[1] as bigint };
   }
 }
 export const etherscanTx = (h: string) => `https://sepolia.etherscan.io/tx/${h}`;
