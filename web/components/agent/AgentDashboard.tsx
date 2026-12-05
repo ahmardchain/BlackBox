@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MotionConfig, motion } from "motion/react";
-import { ArrowUpRight, BadgeCheck, ExternalLink, Fingerprint, ScrollText, ShieldCheck, UserCheck } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, ExternalLink, Fingerprint, MessageSquarePlus, ScrollText, ShieldCheck, UserCheck } from "lucide-react";
 import { CORBEL_STYLE, Count } from "@/components/ui/corbel-sales-dashboard";
 import { etherscan, hashscan, tickToHbarUsd, tickToWethUsd, type DecisionRecord, type Feed } from "@/lib/feed";
 import { useMounted } from "@/lib/utils";
@@ -138,6 +138,9 @@ function Dashboard({ initial, keeper: wanted = null }: { initial: Feed | null; k
             </form>
             <a href={hashscan.topic(feed.topic)} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-medium ring-1 ring-white/10 hover:bg-white/10 sm:inline-flex">
               <ScrollText className="h-3.5 w-3.5" />Audit log on HashScan
+            </a>
+            <a href="https://github.com/ahmardchain/BlackBox/issues/new?template=feedback.yml" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cb-primary,#9fd8b4)]/15 px-3 py-1.5 text-[13px] font-semibold text-[var(--cb-primary,#9fd8b4)] ring-1 ring-[var(--cb-primary,#9fd8b4)]/30 hover:bg-[var(--cb-primary,#9fd8b4)]/25">
+              <MessageSquarePlus className="h-3.5 w-3.5" /><span className="hidden lg:inline">Give feedback</span><span className="lg:hidden">Feedback</span>
             </a>
             <span className="hidden items-center gap-1.5 rounded-full bg-amber-400/10 px-3 py-1.5 text-[12px] font-semibold text-amber-200 ring-1 ring-amber-300/20 sm:inline-flex">Testnet</span>
             <WalletButton keepers={feed.ens.keepers} />
