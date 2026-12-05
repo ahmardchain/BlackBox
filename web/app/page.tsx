@@ -1,10 +1,10 @@
 import { loadFeed, type Feed } from "@/lib/feed";
-import KeeperApp from "@/components/keeper/KeeperApp";
+import Landing from "@/components/landing/Landing";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;   // live data from the HCS log, refreshed at most every 30 s
 
 export default async function Page() {
-  let initial: Feed | null = null;
-  try { initial = await loadFeed(); } catch {}
-  return <KeeperApp initial={initial} />;
+  let feed: Feed | null = null;
+  try { feed = await loadFeed(); } catch {}
+  return <Landing feed={feed} />;
 }
