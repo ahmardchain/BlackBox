@@ -10,7 +10,7 @@ import { UniswapV3, SEPOLIA_UNISWAP as A } from "../src/chains/evm/uniswapv3.js"
 import { SaucerSwapV2, configFromEnv } from "../src/chains/hedera/saucerswap.js";
 import { hcsClient, submitMessage, hashscanSdkTx, hashscanTopic } from "../src/chains/hedera/hcs.js";
 import { evmCycle, evmApprove, evmResume, newEvmState, CHAIN, type EvmKeeperDeps, type EvmKeeperState } from "../src/keeper/uniswap.js";
-import { loadState, saveState, type KeeperState } from "../src/keeper/hedera.js";
+import { loadState, saveState, exitedAt, type KeeperState } from "../src/keeper/hedera.js";
 import { llmFromEnv } from "../src/engine/llm.js";
 import { DEFAULT_GUARDRAILS, type Guardrails } from "../src/engine/decide.js";
 import { ethers } from "ethers";
@@ -130,6 +130,8 @@ if (cmd === "adopt") {
   const every = Number(args[0] ?? 120) * 1000;
   setInterval(() => guarded(checkInbox).catch((e) => console.error(`approval inbox: ${e.message}`)), 20_000);
   for (;;) {
+    const ex = exitedAt(loadState<EvmKeeperState>(statePath) ?? { actions: [] });
+    if (ex) { console.log(`[${new Date().toISOString()}] idle: the position was exited at ${new Date(ex * 1000).toISOString()}; adopt a new one to resume`); await new Promise((r) => setTimeout(r, every * 5)); continue; }
     while (busy) await new Promise((r) => setTimeout(r, 1000));
     busy = true;
     try { report(await evmCycle(deps())); } catch (e: any) { console.error(`cycle failed: ${e.message}`); } finally { busy = false; }

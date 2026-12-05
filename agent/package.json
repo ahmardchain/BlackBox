@@ -8,6 +8,8 @@
     "typecheck": "tsc --noEmit",
     "keeper": "tsx --env-file=../.env scripts/keeper.ts",
     "keeper:sepolia": "tsx --env-file=../.env scripts/keeper-sepolia.ts",
+    "note": "tsx --env-file=../.env scripts/note.ts",
+    "approve:onchain": "tsx --env-file=../.env scripts/approve-onchain.ts",
     "ens": "tsx --env-file=../.env scripts/ens.ts"
   },
   "dependencies": {

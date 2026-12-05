@@ -6,7 +6,7 @@
 //   status                     print state
 import { SaucerSwapV2, configFromEnv } from "../src/chains/hedera/saucerswap.js";
 import { hcsClient, createTopic, submitMessage, hashscanTopic, hashscanSdkTx } from "../src/chains/hedera/hcs.js";
-import { cycle, approve, loadState, saveState, newState, recordManual, type KeeperDeps } from "../src/keeper/hedera.js";
+import { cycle, approve, exitedAt, loadState, saveState, newState, recordManual, type KeeperDeps } from "../src/keeper/hedera.js";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { approvalMessage, verifyApproval } from "../src/keeper/approvals.js";
@@ -168,6 +168,8 @@ if (cmd === "adopt") {
   serveControl(Number(process.env.RK_CONTROL_PORT ?? 8787));
   setInterval(() => serial(checkInbox).catch((e) => console.error(`approval inbox: ${e.message}`)), 15_000);
   for (;;) {
+    const ex = exitedAt(loadState(statePath) ?? { actions: [] });
+    if (ex) { console.log(`[${new Date().toISOString()}] idle: the position was exited at ${new Date(ex * 1000).toISOString()}; adopt a new one to resume`); await new Promise((r) => setTimeout(r, every * 10)); continue; }
     try { report(await serial(() => cycle(deps()))); } catch (e: any) { console.error(`cycle failed: ${e.message}`); }
     const st = loadState(statePath);                         // keep the keeper's ENS name pointing at the live position
     if (st?.positions.length) await syncEnsPosition(st.agent, st.positions[st.positions.length - 1], "hedera-testnet", "SaucerSwap V2 USDC/WHBAR", (m) => console.log(`  · ${m}`));

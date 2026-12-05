@@ -26,6 +26,7 @@ export interface DecisionRecord {
   n: { valueUsd: number; netUsd?: number; feesUsd?: number; costUsd?: number; tick: number; range: [number, number]; newRange?: [number, number] };
   src: { price: string; volume: string; gas: string };
   score?: string; tx?: string[]; newPos?: string; err?: string; approvedBy?: string; chain?: string;
+  correction?: { seq: number; ts: string; note: string };   // a later "note" record about this one
 }
 export interface ConfigRecord {
   kind: "config"; seq: number; ts: string; at: number;
@@ -119,11 +120,14 @@ export async function loadFeed(keeper?: string): Promise<Feed> {
   const decisions: DecisionRecord[] = [];
   let config: ConfigRecord | null = null, other = 0;
   const sepolia: Feed["sepolia"] = { decisions: [], config: null, live: null };
+  const notes = new Map<number, { seq: number; ts: string; note: string }>();
   for (const m of msgs) {
     let j: any;
     try { j = JSON.parse(m.text); } catch { other++; continue; }
     if (!PROTOCOLS.includes(j?.p)) { other++; continue; }
     const meta = { seq: m.sequence_number, ts: m.consensus_timestamp, at: Number(m.consensus_timestamp) };
+    if (j.kind === "note") { if (typeof j.about === "number" && !notes.has(j.about)) notes.set(j.about, { seq: meta.seq, ts: meta.ts, note: String(j.note ?? "") }); continue; }
+    if (j.kind !== "config" && j.kind !== "decision" && j.act === undefined) { other++; continue; }
     if (j.chain === "sepolia") {
       if (j.kind === "config") { if (!sepolia.config) sepolia.config = { ...j, ...meta }; }
       else sepolia.decisions.push({ ...j, kind: "decision", ...meta });
@@ -132,6 +136,7 @@ export async function loadFeed(keeper?: string): Promise<Feed> {
     if (j.kind === "config") { if (!config) config = { ...j, ...meta }; }
     else decisions.push({ ...j, kind: "decision", ...meta });
   }
+  for (const d of [...decisions, ...sepolia.decisions]) { const c = notes.get(d.seq); if (c) d.correction = c; }
   const sPool = sk?.pool ?? sepolia.config?.pool;
   if (sPool) sepolia.live = await evmTick(sPool);
   return { topic, pool, live, decisions, config, sepolia, other, fetchedAt: Date.now() / 1000, ens };

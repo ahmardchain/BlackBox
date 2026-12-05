@@ -48,6 +48,12 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noreferrer" className="cb-muted inline-flex items-center gap-1 underline decoration-white/20 underline-offset-2 hover:text-[var(--cb-text)]">{children}<ArrowUpRight className="h-3 w-3" /></a>
 );
 
+const Correction = ({ c }: { c: { seq: number; ts: string; note: string } }) => (
+  <p className="mt-1 rounded-xl bg-amber-400/10 px-3 py-2 text-[12.5px] text-amber-100 ring-1 ring-amber-300/20">
+    <b>Corrected</b> in <a className="underline decoration-amber-200/40" href={hashscan.msg(c.ts)} target="_blank" rel="noreferrer">HCS #{c.seq}</a>: {c.note}
+  </p>
+);
+
 const chainOf = (c?: string): Chain => (c === "sepolia" ? "sepolia" : "hedera");
 
 export default function AgentDashboard(props: { initial: Feed | null; keeper?: string | null }) {
@@ -98,8 +104,10 @@ function Dashboard({ initial, keeper: wanted = null }: { initial: Feed | null; k
   const pos = latest ? latest.newPos ?? latest.pos : undefined;
   const now = mounted ? Date.now() / 1000 : 0;
   const stale = !mounted || !latest ? false : now - latest.at > 2 * 3600;
-  const orb: OrbState = chatBusy ? "thinking" : request ? "waiting" : stale ? "offline" : "idle";
-  const status = request ? "Waiting for the owner's approval" : !latest ? "No decisions yet" : stale ? "Paused" : `Watching position #${pos}`;
+  const lastMove = decisions.find((d) => d.status === "executed");
+  const exited = lastMove?.act === "EXIT" && !lastMove.newPos;
+  const orb: OrbState = chatBusy ? "thinking" : request ? "waiting" : stale || exited ? "offline" : "idle";
+  const status = request ? "Waiting for the owner's approval" : !latest ? "No decisions yet" : exited ? `Exited position #${lastMove!.pos}: idle` : stale ? "Paused" : `Watching position #${pos}`;
   const g = config?.guardrails;
   const moves24 = mounted ? decisions.filter((d) => d.status === "executed" && now - d.at < 86400).length : 0;
   const executed = decisions.filter((d) => d.status === "executed");
@@ -200,6 +208,7 @@ function Dashboard({ initial, keeper: wanted = null }: { initial: Feed | null; k
                     <a href={hashscan.msg(latest.ts)} target="_blank" rel="noreferrer" className="cb-faint text-xs underline decoration-white/20">HCS #{latest.seq}</a>
                   </div>
                   <p className="text-[15.5px] leading-relaxed">{latest.why}</p>
+                  {latest.correction && <Correction c={latest.correction} />}
                   <ThinkingTrace decision={latest} config={config} />
                 </div>
               ) : <p className="cb-muted mt-4 text-sm">No decision records on this chain yet.</p>}
@@ -257,7 +266,8 @@ function Dashboard({ initial, keeper: wanted = null }: { initial: Feed | null; k
             </Card>
             <Card i={8} className="lg:col-span-4">
               <h2 className="mb-2 text-[15px] font-semibold">Where the price sits</h2>
-              {range && tick !== undefined ? <RangeGauge key={chain} tick={tick} range={range} price={C.price} digits={C.digits} /> : <p className="cb-muted text-sm">No position yet.</p>}
+              {exited ? <p className="cb-muted text-[13.5px]">No open position. The keeper exited #{lastMove!.pos} in <a className="underline decoration-white/20" href={hashscan.msg(lastMove!.ts)} target="_blank" rel="noreferrer">HCS #{lastMove!.seq}</a>; the tokens went back to the owner&apos;s wallet. It stays idle until the owner gives it a new position.</p>
+                : range && tick !== undefined ? <RangeGauge key={chain} tick={tick} range={range} price={C.price} digits={C.digits} /> : <p className="cb-muted text-sm">No position yet.</p>}
             </Card>
 
             {/* why you can trust it */}
@@ -316,6 +326,7 @@ function Dashboard({ initial, keeper: wanted = null }: { initial: Feed | null; k
                         <span className="cb-faint text-xs">{mounted ? when(d.at) : ""}</span>
                       </div>
                       <p className="cb-muted line-clamp-2 text-[13px]">{d.why}</p>
+                      {d.correction && <Correction c={d.correction} />}
                       {!!d.tx?.length && <div className="mt-1 flex flex-wrap gap-2 text-[11.5px]">{d.tx.map((h, j) => <a key={h} className="cb-faint inline-flex items-center gap-0.5 underline decoration-white/20" href={C.tx(h)} target="_blank" rel="noreferrer">tx {j + 1}<ExternalLink className="h-2.5 w-2.5" /></a>)}{d.newPos && <span className="cb-faint">→ position #{d.newPos}</span>}</div>}
                       {approvalTx(d) && <a className="mt-1 inline-flex items-center gap-0.5 text-[11.5px] text-emerald-300/90 underline decoration-emerald-300/30" href={C.tx(approvalTx(d)!)} target="_blank" rel="noreferrer">approved by the owner&apos;s wallet tx<ExternalLink className="h-2.5 w-2.5" /></a>}
                     </div>

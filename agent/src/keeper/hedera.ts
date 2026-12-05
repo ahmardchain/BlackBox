@@ -99,11 +99,18 @@ async function runTool(d: KeeperDeps, st: KeeperState, stored: StoredDecision, s
   return { status: "executed", exec: res, hcs: hook?.lastLog };
 }
 
+/** When the keeper's last move was an EXIT (no new position), there is nothing left to manage: returns that time. */
+export function exitedAt(st: { actions: { t: number; action: string; newPos?: string }[] }): number | null {
+  const last = [...st.actions].reverse().find((a) => a.action !== "HOLD");
+  return last?.action === "EXIT" && !last.newPos ? last.t : null;
+}
+
 /** One full cycle. Never throws for chain/LLM trouble; the outcome is in the result and the HCS log. */
 export async function cycle(d: KeeperDeps): Promise<CycleResult> {
   const log = d.log ?? (() => {});
   const st = loadState(d.statePath);
   if (!st) throw new Error(`No keeper state at ${d.statePath}; run "keeper adopt" first.`);
+  if (exitedAt(st)) throw new Error(`position #${st.positions[st.positions.length - 1]} was exited; nothing to manage until the owner adopts a new position`);
   const tokenSN = BigInt(st.positions[st.positions.length - 1]);
   const obs = new HederaObserver(d.ss, d.owner);
   log(`reading pool ${st.poolId}, position #${tokenSN}`);

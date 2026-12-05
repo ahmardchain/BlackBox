@@ -27,6 +27,7 @@ function recordLine(d: DecisionRecord): string {
     `pool tick ${d.n.tick}`, `range [${d.n.range.join(", ")}]`, d.n.newRange ? `new range [${d.n.newRange.join(", ")}]` : "",
     d.pos ? `position #${d.pos}` : "", d.newPos ? `new position #${d.newPos}` : "", d.approvedBy ? `approved by ${d.approvedBy}` : "",
     d.score ? `score since the first position: ${d.score} => ${verdict(d.score)}` : "", `why: ${d.why}`, d.err ? `error: ${d.err}` : "", d.tx?.length ? `${d.tx.length} txs` : "",
+    d.correction ? `CORRECTED by HCS #${d.correction.seq}: ${d.correction.note}` : "",
   ].filter(Boolean).join(" | ");
 }
 

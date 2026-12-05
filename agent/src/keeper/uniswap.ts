@@ -12,7 +12,7 @@ import { buildRecord, encodeRecord, type StoredDecision, type LogRecord } from "
 import { decide, DEFAULT_CONFIG, DEFAULT_GUARDRAILS, type Action, type EngineConfig, type Guardrails, type Decision } from "../engine/decide.js";
 import { choose, type LlmCall } from "../engine/llm.js";
 import type { Score } from "../engine/score.js";
-import { loadState, saveState } from "./hedera.js";
+import { loadState, saveState, exitedAt } from "./hedera.js";
 import { guardReasons } from "./guard.js";
 
 export const CHAIN = "sepolia";
@@ -111,6 +111,7 @@ export async function evmCycle(d: EvmKeeperDeps): Promise<EvmCycleResult> {
   const log = d.log ?? (() => {});
   const st = loadState<EvmKeeperState>(d.statePath);
   if (!st) throw new Error(`No keeper state at ${d.statePath}; run "keeper-sepolia adopt" first.`);
+  if (exitedAt(st)) throw new Error(`position #${st.positions[st.positions.length - 1]} was exited; nothing to manage until the owner adopts a new position`);
   if (st.stranded) throw new Error(`decision ${st.stranded.decisionId} closed the old position but its mint did not land; tokens are in the owner's wallet. Run "keeper:sepolia resume" to mint [${st.stranded.tickLower}, ${st.stranded.tickUpper}).`);
   const tokenId = BigInt(st.positions[st.positions.length - 1]);
   log(`reading pool ${st.pool}, position #${tokenId}`);
