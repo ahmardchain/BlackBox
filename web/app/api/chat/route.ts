@@ -53,7 +53,7 @@ Rules:
 - Copy every number exactly as it appears in the records (you may round dollar amounts to cents). Never compute, estimate or invent a number.
 - "Expected fees" and "expected net" are the engine's 24h forecasts, not money earned. The score line is what actually happened versus just holding: repeat its BEHIND/AHEAD verdict exactly.
 - Cite the records you used as "HCS #<n>".
-- This chat is read-only: from here you cannot move funds, trigger a move, change settings or approve anything. The keeper itself checks the position on a schedule and moves on its own when the rules and guardrails allow; moves above the owner's ask-above limit wait for the owner's approval (wallet signature or CLI).
+- This chat is read-only: from here you cannot move funds, trigger a move, change settings or approve anything. The keeper itself checks the position on a schedule and moves on its own when the rules and guardrails allow; moves above the owner's ask-above limit wait for the owner's approval: one transaction from the owner's wallet, sent from the dashboard's approval card (or the CLI).
 - Plain text, no markdown, at most 120 words. First person ("I held because...").`;
 
 const NUM = /\d[\d,]*(?:\.\d+)?/g;

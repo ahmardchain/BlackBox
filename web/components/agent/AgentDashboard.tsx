@@ -2,17 +2,20 @@
 // Blackbox's dashboard, centred on the agent: who it is, what it decided last and why (replayed from its HCS record),
 // a chat box to question it, where the position stands, the guardrails it runs under, and its log. One layout, two chains.
 // Every figure on this page comes from the keeper's HCS records or a live pool read; nothing is simulated.
-// Data: /api/feed (HCS topic + live pool ticks) every 15 s; open approval requests from the keeper's control endpoint
-// every 5 s when this browser can reach it.
+// Data: /api/feed (HCS topic + live pool ticks) every 15 s. The owner connects a wallet to approve the keeper's
+// requests with one transaction (see OwnerApproval); visitors can connect too, but only watch.
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MotionConfig, motion } from "motion/react";
 import { ArrowUpRight, BadgeCheck, ExternalLink, Fingerprint, ScrollText, ShieldCheck, UserCheck } from "lucide-react";
 import { CORBEL_STYLE, Count } from "@/components/ui/corbel-sales-dashboard";
-import { KEEPER_URL, etherscan, hashscan, openRequest, tickToHbarUsd, tickToWethUsd, type DecisionRecord, type Feed } from "@/lib/feed";
+import { etherscan, hashscan, tickToHbarUsd, tickToWethUsd, type DecisionRecord, type Feed } from "@/lib/feed";
 import { useMounted } from "@/lib/utils";
 import { UNIVERSAL_RESOLVER } from "@/lib/ens";
-import ApprovalCard, { type KeeperPending } from "../ApprovalCard";
+import { WalletProvider } from "@/lib/wallet";
+import { approvalTx, openRequestIn } from "@/lib/approval";
+import WalletButton from "./WalletButton";
+import OwnerApproval, { type Tracked } from "./OwnerApproval";
 import RangeChart from "../RangeChart";
 import { RangeGauge, STATUS, StatusTag, ago, rangeAfter, usd, vsHold, when } from "../keeper/parts";
 import AgentOrb, { type OrbState } from "./AgentOrb";
@@ -20,7 +23,6 @@ import ThinkingTrace from "./ThinkingTrace";
 import ChatPanel from "./ChatPanel";
 
 type Chain = "hedera" | "sepolia";
-interface KeeperStatus { pending: KeeperPending | null; owner: { accountId: string; evm: string } }
 interface ChainCfg { agent: string; pool: string; llm: string; approvals: string; seq: number; ts: string; owner: { accountId?: string; evm: string }; guardrails: { maxRebalancesPer24h: number; minNetBenefitUsd: number; maxPositionUsd: number; askAboveUsd: number; maxLossVsHoldPct: number } }
 const CHAINS: Record<Chain, { label: string; dex: string; price: (t: number) => number; digits: number; asset: string; note: string; tx: (h: string) => string; pool: (p: string) => string }> = {
   hedera: { label: "Hedera", dex: "SaucerSwap V2 · USDC/WHBAR", price: tickToHbarUsd, digits: 4, asset: "HBAR", note: "from the pool", tx: hashscan.tx, pool: hashscan.contract },
@@ -48,10 +50,14 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
 
 const chainOf = (c?: string): Chain => (c === "sepolia" ? "sepolia" : "hedera");
 
-export default function AgentDashboard({ initial, keeper: wanted = null }: { initial: Feed | null; keeper?: string | null }) {
+export default function AgentDashboard(props: { initial: Feed | null; keeper?: string | null }) {
+  return <WalletProvider><Dashboard {...props} /></WalletProvider>;
+}
+
+function Dashboard({ initial, keeper: wanted = null }: { initial: Feed | null; keeper?: string | null }) {
   const [feed, setFeed] = useState<Feed | null>(initial);
   const [err, setErr] = useState<string | null>(null);
-  const [keeper, setKeeper] = useState<KeeperStatus | null>(null);
+  const [tracked, setTracked] = useState<Tracked | null>(null);
   const [chain, setChain] = useState<Chain>(chainOf(initial?.ens.keepers.find((k) => k.name === wanted?.toLowerCase())?.chain));
   const [chatBusy, setChatBusy] = useState(false);
   const mounted = useMounted();
@@ -62,14 +68,11 @@ export default function AgentDashboard({ initial, keeper: wanted = null }: { ini
       try { const r = await fetch(`/api/feed${wanted ? `?keeper=${encodeURIComponent(wanted)}` : ""}`, { cache: "no-store" }); const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!stop) { setFeed(j); setErr(null); } }
       catch (e) { if (!stop) setErr((e as Error).message); }
     };
-    const ping = async () => {
-      try { const r = await fetch(`${KEEPER_URL}/status`, { cache: "no-store" }); if (!stop) setKeeper(r.ok ? await r.json() : null); }
-      catch { if (!stop) setKeeper(null); }
-    };
-    pull(); ping();
-    const a = setInterval(pull, 15_000), b = setInterval(ping, 5_000);
-    return () => { stop = true; clearInterval(a); clearInterval(b); };
-  }, []);
+    pull();
+    // poll faster while an approval this browser sent is waiting for the keeper
+    const a = setInterval(pull, tracked ? 5_000 : 15_000);
+    return () => { stop = true; clearInterval(a); };
+  }, [!!tracked]);
 
   const chains = useMemo(() => {
     if (!feed) return null;
@@ -88,16 +91,15 @@ export default function AgentDashboard({ initial, keeper: wanted = null }: { ini
 
   const C = CHAINS[chain];
   const { latest, config, range, tick, scored, hold, decisions, live } = chains[chain];
-  const request = chain === "hedera" ? openRequest(feed) : null;
-  const pending = chain === "hedera" ? keeper?.pending ?? null : null;
+  const request = mounted ? openRequestIn(decisions) : null;
   const ensK = feed.ens.keepers.find((k) => chainOf(k.chain) === chain);
   const ensErr = "error" in feed.ens ? feed.ens.error : null;
   const agent = ensK?.name ?? config?.agent ?? latest?.agent ?? "keeper";
   const pos = latest ? latest.newPos ?? latest.pos : undefined;
   const now = mounted ? Date.now() / 1000 : 0;
   const stale = !mounted || !latest ? false : now - latest.at > 2 * 3600;
-  const orb: OrbState = chatBusy ? "thinking" : request || pending ? "waiting" : stale ? "offline" : "idle";
-  const status = request || pending ? "Waiting for your approval" : !latest ? "No decisions yet" : stale ? "Paused" : `Watching position #${pos}`;
+  const orb: OrbState = chatBusy ? "thinking" : request ? "waiting" : stale ? "offline" : "idle";
+  const status = request ? "Waiting for the owner's approval" : !latest ? "No decisions yet" : stale ? "Paused" : `Watching position #${pos}`;
   const g = config?.guardrails;
   const moves24 = mounted ? decisions.filter((d) => d.status === "executed" && now - d.at < 86400).length : 0;
   const executed = decisions.filter((d) => d.status === "executed");
@@ -105,6 +107,7 @@ export default function AgentDashboard({ initial, keeper: wanted = null }: { ini
   const asked = decisions.filter((d) => d.status === "awaiting-approval").length;
   const blocked = decisions.filter((d) => d.status === "blocked").length;
   const signer = feed.config?.owner.accountId;
+  const owner = ensK?.address ?? config?.owner.evm ?? null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -128,7 +131,8 @@ export default function AgentDashboard({ initial, keeper: wanted = null }: { ini
             <a href={hashscan.topic(feed.topic)} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-medium ring-1 ring-white/10 hover:bg-white/10 sm:inline-flex">
               <ScrollText className="h-3.5 w-3.5" />Audit log on HashScan
             </a>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-3 py-1.5 text-[12px] font-semibold text-amber-200 ring-1 ring-amber-300/20">Testnet</span>
+            <span className="hidden items-center gap-1.5 rounded-full bg-amber-400/10 px-3 py-1.5 text-[12px] font-semibold text-amber-200 ring-1 ring-amber-300/20 sm:inline-flex">Testnet</span>
+            <WalletButton keepers={feed.ens.keepers} />
           </div>
         </header>
 
@@ -157,7 +161,12 @@ export default function AgentDashboard({ initial, keeper: wanted = null }: { ini
             })}
           </div>
 
-          {(request || pending) && <div className="mb-4"><ApprovalCard request={request} pending={pending} ownerEvm={feed.config?.owner.evm ?? keeper?.owner.evm} keeperReachable={!!keeper} /></div>}
+          {(request || tracked?.net === chain) && (
+            <div className="mb-4">
+              <OwnerApproval key={chain} net={chain} request={request} decisions={decisions} topic={feed.topic} owner={owner}
+                price={(t) => "$" + C.price(t).toFixed(C.digits)} tracked={tracked} onSent={setTracked} />
+            </div>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-12">
             {/* the agent */}
@@ -267,8 +276,8 @@ export default function AgentDashboard({ initial, keeper: wanted = null }: { ini
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/20"><UserCheck className="h-4.5 w-4.5" /></span>
                   <div className="min-w-0 text-[13px]">
                     <div className="font-semibold">You approve the big ones</div>
-                    <div className="cb-muted">Moves above ${g?.askAboveUsd ?? "?"} wait for the owner: {chain === "hedera" ? "a wallet signature the keeper verifies, or the CLI" : "the owner CLI"}.{asked ? ` Asked ${asked} time${asked > 1 ? "s" : ""} so far.` : ""}</div>
-                    {approved && <Ext href={hashscan.msg(approved.ts)}>Last approval: HCS #{approved.seq}</Ext>}
+                    <div className="cb-muted">Moves above ${g?.askAboveUsd ?? "?"} wait for the owner, who approves from this page with one wallet transaction (or the CLI).{asked ? ` Asked ${asked} time${asked > 1 ? "s" : ""} so far.` : ""}</div>
+                    {approved && <Ext href={approvalTx(approved) ? C.tx(approvalTx(approved)!) : hashscan.msg(approved.ts)}>Last approval: {approvalTx(approved) ? "owner tx" : `HCS #${approved.seq}`}</Ext>}
                   </div>
                 </li>
                 <li className="flex gap-3">
@@ -308,6 +317,7 @@ export default function AgentDashboard({ initial, keeper: wanted = null }: { ini
                       </div>
                       <p className="cb-muted line-clamp-2 text-[13px]">{d.why}</p>
                       {!!d.tx?.length && <div className="mt-1 flex flex-wrap gap-2 text-[11.5px]">{d.tx.map((h, j) => <a key={h} className="cb-faint inline-flex items-center gap-0.5 underline decoration-white/20" href={C.tx(h)} target="_blank" rel="noreferrer">tx {j + 1}<ExternalLink className="h-2.5 w-2.5" /></a>)}{d.newPos && <span className="cb-faint">→ position #{d.newPos}</span>}</div>}
+                      {approvalTx(d) && <a className="mt-1 inline-flex items-center gap-0.5 text-[11.5px] text-emerald-300/90 underline decoration-emerald-300/30" href={C.tx(approvalTx(d)!)} target="_blank" rel="noreferrer">approved by the owner&apos;s wallet tx<ExternalLink className="h-2.5 w-2.5" /></a>}
                     </div>
                     <a href={hashscan.msg(d.ts)} target="_blank" rel="noreferrer" className="cb-faint mt-0.5 inline-flex items-center gap-0.5 text-xs hover:text-[var(--cb-text)]">#{d.seq}<ArrowUpRight className="h-3 w-3" /></a>
                   </li>
