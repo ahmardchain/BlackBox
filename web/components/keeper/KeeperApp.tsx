@@ -56,7 +56,10 @@ export default function KeeperApp({ initial }: { initial: Feed | null }) {
     const scored = feed.decisions.find((x) => x.score);
     const prices = [...feed.decisions].reverse().map((x) => tickToHbarUsd(x.n.tick));
     if (feed.live) prices.push(tickToHbarUsd(feed.live.tick));
-    return { latest, range, tick, scored, hold: vsHold(scored?.score), prices };
+    // After an EXIT with no new position the keeper is idle: there is no range to show.
+    const lastMove = feed.decisions.find((x) => x.status === "executed");
+    const exited = lastMove?.act === "EXIT" && !lastMove.newPos ? lastMove : null;
+    return { latest, range, tick, scored, hold: vsHold(scored?.score), prices, exited };
   }, [feed]);
 
   if (!feed || !d) return <main className="mx-auto max-w-5xl p-6"><p>Couldn't load the decision log from the Hedera mirror node{err ? `: ${err}` : ""}.</p></main>;
@@ -118,7 +121,7 @@ export default function KeeperApp({ initial }: { initial: Feed | null }) {
               ) : (
                 <span className="cb-muted inline-flex h-[34px] items-center gap-[7px] rounded-full bg-[var(--cb-glass-2)] px-3 text-[12.5px] font-semibold shadow-[inset_0_0_0_1px_var(--cb-line)]" title="This page can't reach the keeper's control endpoint; the log below is still live from Hedera.">
                   <span className="h-[7px] w-[7px] rounded-full bg-[var(--cb-faint)]" aria-hidden="true" />
-                  Keeper not reachable{latest && mounted ? ` · last decision ${ago(latest.at)}` : ""}
+                  {d?.exited ? `Exited #${d.exited.pos}: idle` : "Keeper not reachable"}{latest && mounted ? ` · last decision ${ago(latest.at)}` : ""}
                 </span>
               )}
             </div>
@@ -140,7 +143,7 @@ export default function KeeperApp({ initial }: { initial: Feed | null }) {
                   <div className="@container">
                     <div className="grid grid-cols-12 gap-4 max-sm:gap-3">
                       <section aria-label="Key figures" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @[760px]:grid-cols-4">
-                        <Tile i={0} tone="sky" label="Position value" tip="Value of the liquidity position at the keeper's last check, in USD." foot={<>Position #{pos ?? "?"} on SaucerSwap V2</>}>
+                        <Tile i={0} tone="sky" label="Position value" tip="Value of the liquidity position at the keeper's last check, in USD." foot={d?.exited ? <>Exited #{d.exited.pos}; value when it exited</> : <>Position #{pos ?? "?"} on SaucerSwap V2</>}>
                           {latest ? <>$<Count value={latest.n.valueUsd} format={(n) => n.toFixed(2)} duration={1.3} delay={0.4} /></> : "–"}
                         </Tile>
                         <Tile i={1} tone="mint" label="HBAR price" tip="Read live from the pool's slot0 on the Hedera mirror node." art={<PriceSpark prices={prices} />}
@@ -158,7 +161,7 @@ export default function KeeperApp({ initial }: { initial: Feed | null }) {
 
                       <Land i={1} className="cb-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @[1100px]:col-span-4" label="Where the price sits">
                         <header className="mb-3 flex items-center"><h2 className="text-[15px] font-semibold">Where the price sits in your range</h2></header>
-                        {range && tick !== undefined ? <RangeGauge tick={tick} range={range} /> : <p className="cb-muted text-sm">No position yet.</p>}
+                        {d?.exited ? <p className="cb-muted text-sm">No open position. The keeper exited #{d.exited.pos} in <a className="underline" href={hashscan.msg(d.exited.ts)} target="_blank" rel="noreferrer">HCS #{d.exited.seq}</a>; the tokens went back to the owner&apos;s wallet. It stays idle until the owner gives it a new position.</p> : range && tick !== undefined ? <RangeGauge tick={tick} range={range} /> : <p className="cb-muted text-sm">No position yet.</p>}
                       </Land>
 
                       <Land i={2} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-8" label="HBAR price and the range">
