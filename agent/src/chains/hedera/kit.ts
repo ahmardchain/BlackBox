@@ -1,4 +1,4 @@
-// Rangekeeper as a Hedera Agent Kit plugin.
+// Blackbox as a Hedera Agent Kit plugin.
 //  - ExecuteDecisionTool (BaseTool): the only way the keeper moves funds on Hedera.
 //  - GuardrailPolicy (AbstractPolicy): re-checks the owner's guardrails after params are normalised, before any tx is built.
 //    The LLM or a caller can only name an action; the range, size and approval state come from the engine's decision.
@@ -28,8 +28,8 @@ interface Normalised { stored: StoredDecision; action: Params["action"]; candida
 
 export class ExecuteDecisionTool extends BaseTool<Params, Normalised> {
   method = RK_EXECUTE_TOOL;
-  name = "Execute Rangekeeper decision";
-  description = "Moves, widens or exits a SaucerSwap V2 liquidity position exactly as computed by the Rangekeeper engine. Funds only flow between the owner and the pool.";
+  name = "Execute Blackbox decision";
+  description = "Moves, widens or exits a SaucerSwap V2 liquidity position exactly as computed by the Blackbox engine. Funds only flow between the owner and the pool.";
   parameters = params;
 
   constructor(private deps: { executor: HederaExecutor; exec: ExecOpts; lookup: (id: string) => StoredDecision | undefined }) { super(); }
@@ -64,7 +64,7 @@ export class ExecuteDecisionTool extends BaseTool<Params, Normalised> {
 
 /** The owner's guardrails, enforced inside the Agent Kit tool lifecycle (defence in depth: the engine applied them too). */
 export class GuardrailPolicy extends AbstractPolicy {
-  name = "Rangekeeper guardrails";
+  name = "Blackbox guardrails";
   description: string | undefined = "allowed by engine + guardrails, not stale, approved when required";
   relevantTools = [RK_EXECUTE_TOOL];
   constructor(private maxAgeSec = 600, private now = () => Date.now() / 1000) { super(); }
@@ -125,8 +125,8 @@ export function encodeRecord(rec: LogRecord, limit = 1024): string {
 }
 
 export class HcsDecisionLogHook extends AbstractHook {
-  name = "Rangekeeper HCS decision log";
-  description = "Writes every executed Rangekeeper action, with its reasoning, numbers and tx hashes, to an HCS topic";
+  name = "Blackbox HCS decision log";
+  description = "Writes every executed Blackbox action, with its reasoning, numbers and tx hashes, to an HCS topic";
   relevantTools = [RK_EXECUTE_TOOL];
   lastLog?: { sequence: number; txId: string };
   constructor(private hcs: { submit: (message: string) => Promise<{ sequence: number; txId: string }>; agent: string }, private withRecord?: (r: LogRecord) => LogRecord) { super(); }

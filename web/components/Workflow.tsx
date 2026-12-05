@@ -1,6 +1,6 @@
 "use client";
 // How one keeper decision went, step by step, rebuilt from that decision's own HCS record (nothing here is simulated).
-// Layout ideas from 21st.dev's "Agent Plan" and "AI Agent Pipeline"; the code is Rangekeeper's own.
+// Layout ideas from 21st.dev's "Agent Plan" and "AI Agent Pipeline"; the code is Blackbox's own.
 import { motion } from "motion/react";
 import { Eye, Scale, ListChecks, Sparkles, ShieldCheck, UserCheck, Zap, ScrollText, Check, X, Minus, Loader2 } from "lucide-react";
 import { useMounted } from "@/lib/utils";

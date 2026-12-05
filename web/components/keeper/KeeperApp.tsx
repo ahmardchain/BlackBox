@@ -1,5 +1,5 @@
 "use client";
-// Rangekeeper's dashboard, in the Corbel layout from 21st.dev: a dock, pill tabs, stat tiles, a gauge and a side sheet.
+// Blackbox's dashboard, in the Corbel layout from 21st.dev: a dock, pill tabs, stat tiles, a gauge and a side sheet.
 // Data: the keeper's HCS decision log and the live pool price (Hedera mirror node, every 15 s), plus the keeper's own
 // control endpoint for open approval requests (every 5 s, when reachable).
 import { useEffect, useMemo, useState } from "react";
@@ -75,7 +75,7 @@ export default function KeeperApp({ initial }: { initial: Feed | null }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div data-theme="dark" data-palette="sage" className="cb relative isolate min-h-screen w-full min-w-0 overflow-x-clip">
+      <div data-theme="dark" data-palette="mono" className="cb relative isolate min-h-screen w-full min-w-0 overflow-x-clip">
         <style>{CORBEL_STYLE}</style>
         <div className="cb-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true"><i /><i /><i /></div>
 
@@ -99,10 +99,10 @@ export default function KeeperApp({ initial }: { initial: Feed | null }) {
           {/* top bar */}
           <motion.header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3.5 px-4 pb-3 pt-4 sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
             initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EXPO }}>
-            <button type="button" onClick={() => go("overview")} className="inline-flex min-w-0 items-center gap-2.5 rounded-[14px] text-left" aria-label="Rangekeeper overview">
-              <span className="grid h-10 w-10 flex-none place-items-center rounded-[13px] bg-[var(--cb-pill)] text-lg font-bold text-[var(--cb-on-pill)]">◇</span>
+            <button type="button" onClick={() => go("overview")} className="inline-flex min-w-0 items-center gap-2.5 rounded-[14px] text-left" aria-label="Blackbox overview">
+              <span className="grid h-10 w-10 flex-none place-items-center rounded-[13px] bg-[var(--cb-pill)] text-lg font-bold text-[var(--cb-on-pill)]"><span className="block h-[38%] w-[38%] rounded-[3px] bg-current" aria-hidden="true" /></span>
               <span className="grid min-w-0 leading-[1.2]">
-                <b className="truncate text-[17px] font-bold tracking-[-0.02em]">Rangekeeper</b>
+                <b className="truncate text-[17px] font-bold tracking-[-0.02em]">Blackbox</b>
                 <small className="cb-muted truncate text-xs">{agent}</small>
               </span>
             </button>

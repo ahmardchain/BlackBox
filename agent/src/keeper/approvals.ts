@@ -7,7 +7,7 @@ export interface ApprovalFields { decisionId: string; action: string; tokenSN: s
 
 export function approvalMessage(f: ApprovalFields): string {
   return [
-    "Rangekeeper owner approval",
+    "Blackbox owner approval",
     `I approve decision ${f.decisionId}: ${f.action} on position #${f.tokenSN}`,
     `Keeper: ${f.agent}`,
     `Decision log: HCS topic ${f.topicId} (Hedera testnet)`,

@@ -1,4 +1,4 @@
-# Rangekeeper
+# Blackbox
 
 **An AI agent that manages your concentrated-liquidity position like a pro: it keeps it earning, moves it only when moving pays, and shows you whether you'd be better off just holding.**
 

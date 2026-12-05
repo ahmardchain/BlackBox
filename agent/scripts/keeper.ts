@@ -1,4 +1,4 @@
-// Rangekeeper keeper CLI (Hedera testnet).
+// Blackbox keeper CLI (Hedera testnet).
 //   adopt <tokenSN> [poolId]   start managing a position; creates the HCS decision topic (only the keeper key can post)
 //   once                       one cycle: observe, decide, act or hold, log to HCS
 //   loop [seconds]             repeat cycles (default every 60 s)

@@ -1,4 +1,4 @@
-// The "vs just holding" score: the user-facing heart of Rangekeeper.
+// The "vs just holding" score: the user-facing heart of Blackbox.
 //
 //   fees        = (claimed + uncollected fees) valued at today's prices
 //   priceEffect = (position value now + principal already withdrawn) - (originally deposited tokens at today's prices)

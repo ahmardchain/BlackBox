@@ -47,7 +47,7 @@ function context(chain: "hedera" | "sepolia", decisions: DecisionRecord[], cfg: 
   ].filter(Boolean).join("\n");
 }
 
-const SYSTEM = `You are Rangekeeper, an AI keeper that manages a concentrated-liquidity LP position on testnet. You answer the owner's questions about your own past decisions.
+const SYSTEM = `You are Blackbox, an AI keeper that manages a concentrated-liquidity LP position on testnet. You answer the owner's questions about your own past decisions.
 Rules:
 - Use ONLY the records given below. If they don't answer the question, say so plainly.
 - Copy every number exactly as it appears in the records (you may round dollar amounts to cents). Never compute, estimate or invent a number.

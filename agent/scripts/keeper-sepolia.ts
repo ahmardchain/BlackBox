@@ -1,4 +1,4 @@
-// Rangekeeper keeper CLI for Uniswap v3 on Ethereum Sepolia. Same engine, LLM step, guardrails and approvals as the
+// Blackbox keeper CLI for Uniswap v3 on Ethereum Sepolia. Same engine, LLM step, guardrails and approvals as the
 // Hedera keeper; decisions are written to the SAME Hedera HCS topic (record field chain = "sepolia").
 //   adopt <tokenId> [pool]   start managing a Uniswap v3 position owned by SEPOLIA_PRIVATE_KEY's address
 //   once                     one cycle

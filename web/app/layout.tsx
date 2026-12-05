@@ -2,7 +2,7 @@ import "./globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Rangekeeper",
+  title: "Blackbox",
   description: "An AI keeper for concentrated-liquidity positions, with guardrails, owner approvals and an on-chain decision log.",
 };
 

@@ -1,4 +1,4 @@
-// Rangekeeper decision engine: deterministic math first.
+// Blackbox decision engine: deterministic math first.
 //
 // 1. Features: in range?, distance to edges, realized volatility (short vs long window), trend strength.
 // 2. Candidates: HOLD, RECENTER, WIDEN, EXIT, each generated only when its trigger applies.

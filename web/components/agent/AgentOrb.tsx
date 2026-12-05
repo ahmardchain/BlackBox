@@ -1,5 +1,5 @@
 "use client";
-// Rangekeeper's animated agent mark: a soft orb whose motion says what the keeper is doing.
+// Blackbox's animated agent mark: a soft orb whose motion says what the keeper is doing.
 // Original code, made in the style of the "thinking orb" / "agent avatar" components on 21st.dev.
 // States: idle (slow breathing), thinking (spinning sheen), acting (fast pulse rings), waiting (amber, for an approval).
 import { motion } from "motion/react";
@@ -7,7 +7,7 @@ import { motion } from "motion/react";
 export type OrbState = "idle" | "thinking" | "acting" | "waiting" | "offline";
 
 const TINT: Record<OrbState, [string, string]> = {
-  idle: ["#9fd8b4", "#3f7d63"],
+  idle: ["#f4f4f5", "#52525b"],
   thinking: ["#b6e6ff", "#4b78c9"],
   acting: ["#c8f7a6", "#3e9d5a"],
   waiting: ["#ffd59a", "#c57a1e"],

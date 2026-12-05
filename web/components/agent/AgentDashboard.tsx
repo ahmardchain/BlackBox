@@ -1,5 +1,5 @@
 "use client";
-// Rangekeeper's dashboard, centred on the agent: who it is, what it decided last and why (replayed from its HCS record),
+// Blackbox's dashboard, centred on the agent: who it is, what it decided last and why (replayed from its HCS record),
 // a chat box to question it, where the position stands, the guardrails it runs under, and its log. One layout, two chains.
 // Every figure on this page comes from the keeper's HCS records or a live pool read; nothing is simulated.
 // Data: /api/feed (HCS topic + live pool ticks) every 15 s; open approval requests from the keeper's control endpoint
@@ -103,15 +103,15 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div data-theme="dark" data-palette="sage" className="cb relative isolate min-h-screen w-full overflow-x-clip">
+      <div data-theme="dark" data-palette="mono" className="cb relative isolate min-h-screen w-full overflow-x-clip">
         <style>{CORBEL_STYLE}</style>
         <div className="cb-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true"><i /><i /><i /></div>
 
         {/* top bar */}
         <header className="mx-auto flex w-full max-w-[1240px] items-center justify-between gap-3 px-4 pt-5 sm:px-6">
           <Link href="/" className="inline-flex items-center gap-2.5 font-bold tracking-[-0.02em]">
-            <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]">◇</span>
-            <span className="text-[17px]">Rangekeeper</span>
+            <span className="grid h-9 w-9 place-items-center rounded-[11px] bg-[var(--cb-pill)] text-[var(--cb-on-pill)]"><span className="block h-[38%] w-[38%] rounded-[3px] bg-current" aria-hidden="true" /></span>
+            <span className="text-[17px]">Blackbox</span>
           </Link>
           <div className="flex items-center gap-2">
             <a href={hashscan.topic(feed.topic)} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-medium ring-1 ring-white/10 hover:bg-white/10 sm:inline-flex">
@@ -304,7 +304,7 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
             </Card>
           </div>
 
-          <p className="cb-faint mt-8 text-center text-[11px]">Testnet only. Agent orb, thinking trace and chat are Rangekeeper&apos;s own components, styled after AI components on 21st.dev.</p>
+          <p className="cb-faint mt-8 text-center text-[11px]">Testnet only. Agent orb, thinking trace and chat are Blackbox&apos;s own components, styled after AI components on 21st.dev.</p>
         </main>
       </div>
     </MotionConfig>

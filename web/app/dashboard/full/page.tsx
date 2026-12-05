@@ -3,7 +3,7 @@ import KeeperApp from "@/components/keeper/KeeperApp";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Full dashboard · Rangekeeper" };
+export const metadata = { title: "Full dashboard · Blackbox" };
 
 export default async function Page() {
   let initial: Feed | null = null;

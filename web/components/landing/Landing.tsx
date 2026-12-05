@@ -1,5 +1,5 @@
 "use client";
-// Rangekeeper landing page. Every live number here comes from the keeper's public HCS decision log and the live pool
+// Blackbox landing page. Every live number here comes from the keeper's public HCS decision log and the live pool
 // (same feed as the dashboard). Nothing is sample data.
 import { MotionConfig, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Eye, Scale, ListChecks, Sparkles, ShieldCheck, UserCheck, Zap, ScrollText } from "lucide-react";
@@ -76,7 +76,7 @@ export default function Landing({ feed }: { feed: Feed | null }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div data-theme="dark" data-palette="sage" className="cb relative isolate min-h-screen w-full overflow-x-clip">
+      <div data-theme="dark" data-palette="mono" className="cb relative isolate min-h-screen w-full overflow-x-clip">
         <style>{CORBEL_STYLE}</style>
         <div className="cb-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true"><i /><i /><i /></div>
 
@@ -84,8 +84,8 @@ export default function Landing({ feed }: { feed: Feed | null }) {
         <header className="sticky top-0 z-40 border-b border-[var(--cb-line)] bg-[color-mix(in_srgb,var(--cb-bg)_70%,transparent)] backdrop-blur-xl">
           <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 sm:px-8">
             <a href="/" className="inline-flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-[var(--cb-pill)] text-base font-bold text-[var(--cb-on-pill)]">◇</span>
-              <b className="text-[16px] tracking-[-0.02em]">Rangekeeper</b>
+              <span className="grid h-9 w-9 place-items-center rounded-[12px] bg-[var(--cb-pill)] text-base font-bold text-[var(--cb-on-pill)]"><span className="block h-[38%] w-[38%] rounded-[3px] bg-current" aria-hidden="true" /></span>
+              <b className="text-[16px] tracking-[-0.02em]">Blackbox</b>
             </a>
             <nav aria-label="Page" className="cb-muted hidden gap-6 text-[14px] md:flex">
               <a href="#how" className="hover:text-[var(--cb-text)]">How it works</a>
@@ -114,7 +114,7 @@ export default function Landing({ feed }: { feed: Feed | null }) {
             </motion.h1>
             <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EXPO, delay: 0.12 }}
               className="cb-muted mt-6 max-w-xl text-[17px] leading-relaxed">
-              Rangekeeper is an AI keeper for concentrated-liquidity positions. Rules do the math, an LLM picks and explains, your guardrails set the limits,
+              Blackbox is an AI keeper for concentrated-liquidity positions. Rules do the math, an LLM picks and explains, your guardrails set the limits,
               and every decision is written to a public log on Hedera. It only moves when moving beats just holding.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EXPO, delay: 0.2 }} className="mt-8 flex flex-wrap gap-3">
@@ -176,7 +176,7 @@ export default function Landing({ feed }: { feed: Feed | null }) {
           </>}>
           <div className="grid gap-3 md:grid-cols-3">
             {[
-              ["Know when to move", "Rangekeeper prices every option against doing nothing, over the next 24 hours, using real swap volume and real costs."],
+              ["Know when to move", "Blackbox prices every option against doing nothing, over the next 24 hours, using real swap volume and real costs."],
               ["Know when not to", "Most of the time the right answer is to hold. Moves that don't clear your minimum net benefit are never made."],
               ["Show its work", "Each decision says what it saw, what it chose, why, and what it cost, and lands on a public log anyone can check."],
             ].map(([t, d], i) => (
@@ -277,7 +277,7 @@ export default function Landing({ feed }: { feed: Feed | null }) {
 
         <footer className="border-t border-[var(--cb-line)]">
           <div className="cb-muted mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-8 text-[13px] sm:px-8">
-            <span>Rangekeeper · built for ETHGlobal Agentic Markets</span>
+            <span>Blackbox · built for ETHGlobal Agentic Markets</span>
             <span>Testnet only. Not financial advice.</span>
             <a className="ml-auto hover:text-[var(--cb-text)]" href={REPO} target="_blank" rel="noreferrer">Source on GitHub</a>
           </div>

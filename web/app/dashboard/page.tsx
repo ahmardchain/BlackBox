@@ -3,7 +3,7 @@ import AgentDashboard from "@/components/agent/AgentDashboard";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Dashboard · Rangekeeper" };
+export const metadata = { title: "Dashboard · Blackbox" };
 
 export default async function Page() {
   let initial: Feed | null = null;

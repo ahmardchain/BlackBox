@@ -1,5 +1,5 @@
 "use client";
-// Rangekeeper's dashboard pieces in the Corbel look (21st.dev). Every number comes from the keeper's HCS records or the
+// Blackbox's dashboard pieces in the Corbel look (21st.dev). Every number comes from the keeper's HCS records or the
 // live pool price on the Hedera mirror node; nothing here is sample data.
 // The gauge and tiles are adapted from Corbel's Gauge and KpiTile (components/ui/corbel-sales-dashboard.tsx).
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
