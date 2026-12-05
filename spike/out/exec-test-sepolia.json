@@ -1,0 +1,61 @@
+{
+  "when": "2026-12-05T03:18:38.602Z",
+  "kind": "owner-run executor test (not an agent decision)",
+  "pool": "0x6Ce0896eAE6D4BD668fDe41BB784548fb8F59b50",
+  "before": {
+    "tokenId": "235347",
+    "token0": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "token1": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14",
+    "fee": 3000,
+    "tickLower": 168540,
+    "tickUpper": 168840,
+    "liquidity": "12434026942425",
+    "tokensOwed0": "0",
+    "tokensOwed1": "0"
+  },
+  "result": {
+    "action": "RECENTER",
+    "steps": [
+      {
+        "name": "close position #235347 (remove all liquidity, collect fees, burn the NFT)",
+        "tx": "0x795a647b2e756ae33098dfbca6d02082c416f988fb19d57d4876ea75daed4bb2",
+        "etherscan": "https://sepolia.etherscan.io/tx/0x795a647b2e756ae33098dfbca6d02082c416f988fb19d57d4876ea75daed4bb2",
+        "gasEth": 2.13632303808e-7
+      },
+      {
+        "name": "swap WETH -> USDC to the new ratio",
+        "tx": "0x4ed65cd8bf0f3c87184cd1a559ce68a15858dd4095e91035ba7154a5a24fa864",
+        "etherscan": "https://sepolia.etherscan.io/tx/0x4ed65cd8bf0f3c87184cd1a559ce68a15858dd4095e91035ba7154a5a24fa864",
+        "gasEth": 8.0211089524e-8
+      },
+      {
+        "name": "mint new position #235350 in [168600, 168960)",
+        "tx": "0x036ab95bca838509470d9e4c412cf28997d7a666380a8a4cb0e4430d2ca90625",
+        "etherscan": "https://sepolia.etherscan.io/tx/0x036ab95bca838509470d9e4c412cf28997d7a666380a8a4cb0e4430d2ca90625",
+        "gasEth": 9.07489087365e-7
+      }
+    ],
+    "swapped": {
+      "tokenIn": 1,
+      "amountIn": "225714548031517",
+      "amountOut": "10601613"
+    },
+    "withdrawn": {
+      "amount0": "16669314",
+      "amount1": "502117248514083"
+    },
+    "principal": {
+      "amount0": "16669302",
+      "amount1": "502110627971771"
+    },
+    "deposited": {
+      "amount0": "27233125",
+      "amount1": "276402700482552",
+      "liquidity": "10356274122498",
+      "tokenId": "235350",
+      "tickLower": 168600,
+      "tickUpper": 168960
+    },
+    "gasEth": 0.000001201332480697
+  }
+}
