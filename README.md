@@ -30,9 +30,21 @@ All taken from the app running on real testnet data (Dec 5, 2026). Every number,
 
 ![Guardrails and decision log](docs/screenshots/decision-log.png)
 
+**How it decided, step by step.** Open "Decided EXIT in 8 steps" and the dashboard replays the keeper's own record (HCS #32): what it observed, the score, which moves the rules allowed, the LLM's pick, the guardrail check, the approval step and the two SaucerSwap transactions.
+
+![Decision reasoning trace](docs/screenshots/reasoning.png)
+
+**The full view** (`/dashboard/full`): key figures, the price and range history, and the decision pipeline. It says plainly that the keeper exited #526 and is idle.
+
+![Full dashboard view](docs/screenshots/full-view.png)
+
 **The Uniswap v3 keeper on Sepolia.** Same engine, holding position #235353, which sits inside its widened range.
 
 ![Sepolia keeper dashboard](docs/screenshots/dashboard-sepolia.png)
+
+**On a phone.** The same dashboard, with the feedback and wallet buttons.
+
+<img src="docs/screenshots/mobile.png" alt="Dashboard on a phone" width="320">
 
 **ENS records, resolved live.** Pool, position, log topic, guardrails and the ENSIP-26 agent context all come from `keeper1.blackbox.eth`, not from the page.
 
