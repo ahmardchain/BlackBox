@@ -198,11 +198,14 @@ Developer feedback: [`FEEDBACK.md`](FEEDBACK.md).
 - **Spec:** [`docs/build-prompt.md`](docs/build-prompt.md). The history is in small commits.
 - **AI-assisted:** effectively all files in `agent/` (engine, chain adapters, keeper, ENS, scripts, tests) and `web/` (dashboard, feed, chat API, wallet), plus `README.md`, `FEEDBACK.md`, `docs/`.
 - **The product's own AI:** the keeper's runtime LLM is `openai/gpt-oss-120b` on Groq (optional Anthropic API). It picks among allowed actions and writes the plain-words reasons. The dashboard chat uses the same model, constrained to the HCS records.
-- **UI components:** the agent orb, thinking trace and chat are Blackbox's own components, styled after AI components on 21st.dev. No 21st.dev code was copied.
+- **Third-party UI code (credited in each file and in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)):**
+  - The dashboard's styles and some building blocks come from the [Corbel template by Code and Chill](https://21st.dev/@codeandchill/components/corbel-sales-dashboard), found on 21st.dev, where it's listed as MIT. They're copied unchanged into [`web/components/ui/corbel.tsx`](web/components/ui/corbel.tsx), and the gauge and stat tiles in `web/components/keeper/parts.tsx` are adapted from it. Corbel's demo shop and its sample data are not included.
+  - The animated border on approval cards is Magic UI's [Border Beam](https://github.com/magicuidesign/magicui) (MIT): [`web/components/ui/border-beam.tsx`](web/components/ui/border-beam.tsx).
+  - The agent orb, thinking trace, chat, wallet button, approval flow and all data code are Blackbox's own, some styled after AI components on 21st.dev.
 
 ## "From Scratch" track
 
-All project code in this repo was written after Dec 3, 2026, 18:00 Lagos. We use public libraries (listed in each `package.json`) and no starter kits beyond them.
+All project code in this repo was written after Dec 3, 2026, 18:00 Lagos. The exceptions are the third-party UI pieces listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md): Corbel's styles and building blocks, and Magic UI's Border Beam, both MIT. We use public libraries (listed in each `package.json`) and no starter kits beyond those.
 
 ## Business model, go-to-market and roadmap
 
