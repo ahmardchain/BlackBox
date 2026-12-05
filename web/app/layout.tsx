@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <body className="min-h-screen antialiased" style={{ fontFamily: "ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" }}>
         {children}
       </body>

@@ -3,6 +3,7 @@
 // recovers the owner's address, so this page holds no keys and cannot approve anything by itself.
 import { useEffect, useState } from "react";
 import { createWalletClient, custom, type Address } from "viem";
+import { BorderBeam } from "./ui/border-beam";
 import { KEEPER_URL, hashscan, tickToHbarUsd, type DecisionRecord } from "@/lib/feed";
 
 export interface KeeperPending {
@@ -57,7 +58,8 @@ export default function ApprovalCard({ request, pending, ownerEvm, keeperReachab
 
   if (result?.status === "executed") {
     return (
-      <section className="card p-5 border-l-4" style={{ borderLeftColor: "var(--good)" }}>
+      <section className="card relative overflow-hidden p-6">
+        <BorderBeam size={120} duration={7} colorFrom="#34d399" colorTo="#38bdf8" borderWidth={2} />
         <h2 className="font-semibold">Approved and done</h2>
         <ul className="mt-2 text-sm space-y-1">
           {result.steps?.map((s) => <li key={s.hashscan}><a className="link" href={s.hashscan} target="_blank" rel="noreferrer">{s.name}</a></li>)}
@@ -68,7 +70,8 @@ export default function ApprovalCard({ request, pending, ownerEvm, keeperReachab
   }
 
   return (
-    <section className="card p-5 border-l-4" style={{ borderLeftColor: "var(--warning)" }} aria-live="polite">
+    <section className="card relative overflow-hidden p-6" style={{ borderColor: "rgba(251,191,36,0.35)" }} aria-live="polite">
+      <BorderBeam size={120} duration={7} colorFrom="#fbbf24" colorTo="#34d399" borderWidth={2} />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-semibold text-lg">The keeper wants to {action} position #{tokenSN}, and needs your OK</h2>
         <span className="text-sm muted">{left > 0 ? `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Expired: the keeper will ask again if it's still worth it"}</span>
@@ -87,7 +90,7 @@ export default function ApprovalCard({ request, pending, ownerEvm, keeperReachab
           </details>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button onClick={approve} disabled={!!busy || left === 0}
-              className="px-4 py-2 rounded-lg font-medium disabled:opacity-50" style={{ background: "var(--accent)", color: "var(--surface-1)" }}>
+              className="rounded-full bg-emerald-400 px-5 py-2 font-semibold text-emerald-950 transition hover:bg-emerald-300 disabled:opacity-50">
               Sign and approve
             </button>
             <span className="text-sm muted">Not approving is fine: the request expires and nothing moves.</span>

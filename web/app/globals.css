@@ -1,37 +1,35 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens the copied components expect (shadcn names), dark-first */
+@theme {
+  --color-background: #09090b;
+  --color-foreground: #fafafa;
+  --color-primary: #34d399;            /* emerald: "in range" / go */
+  --color-primary-foreground: #052e1f;
+  --color-border: #27272a;
+  --color-muted: #a1a1aa;
+}
 
 :root {
-  color-scheme: light;
-  --surface-0: #f6f6f4;
-  --surface-1: #ffffff;
-  --line: #e4e4e0;
-  --text-primary: #191919;
-  --text-secondary: #666666;
-  --series-1: #257de0;          /* price line */
-  --band: rgba(37, 125, 224, 0.12);
-  --good: #008a17;
-  --warning: #b77900;
-  --critical: #d03b3c;
-  --accent: #191919;
+  color-scheme: dark;
+  --surface-0: #09090b;
+  --surface-1: #111113;
+  --line: #27272a;
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --series-1: #338ced;                 /* price line (dark step of the validated categorical blue) */
+  --band: rgba(52, 211, 153, 0.12);    /* the range band */
+  --band-edge: rgba(52, 211, 153, 0.45);
+  --good: #34d399;
+  --warning: #fbbf24;
+  --critical: #f87171;
+  --accent: #fafafa;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --surface-0: #111111;
-    --surface-1: #191919;
-    --line: #2c2c2c;
-    --text-primary: #efefef;
-    --text-secondary: #9c9c9c;
-    --series-1: #338ced;
-    --band: rgba(51, 140, 237, 0.18);
-    --good: #0aac23;
-    --warning: #d28e05;
-    --critical: #eb6263;
-    --accent: #efefef;
-  }
-}
-body { background: var(--surface-0); color: var(--text-primary); font-feature-settings: "tnum" 1; }
-.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 12px; }
+body { background: var(--surface-0); color: var(--text-primary); }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 16px; }
+.glass { background: rgba(24, 24, 27, 0.55); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; backdrop-filter: blur(12px); }
 .muted { color: var(--text-secondary); }
+.num { font-variant-numeric: tabular-nums; }
 a.link { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 a.link:hover { text-decoration-color: currentColor; }

@@ -51,7 +51,15 @@ export default function RangeChart({ decisions, live }: { decisions: DecisionRec
         ))}
         {pts.slice(0, -1).map((p, i) => {
           const top = y(tickToHbarUsd(p.range[0])), bot = y(tickToHbarUsd(p.range[1]));   // higher tick = cheaper HBAR
-          return <rect key={i} x={x(p.at)} width={Math.max(x(pts[i + 1].at) - x(p.at), 0.5)} y={Math.min(top, bot)} height={Math.abs(bot - top)} fill="var(--band)" />;
+          const x0 = x(p.at), x1 = x(pts[i + 1].at);
+          // fill plus top and bottom edges only, so consecutive segments with the same range read as one band (no seams)
+          return (
+            <g key={i}>
+              <rect x={x0} width={Math.max(x1 - x0, 0.5)} y={Math.min(top, bot)} height={Math.abs(bot - top)} fill="var(--band)" />
+              <line x1={x0} x2={x1} y1={top} y2={top} stroke="var(--band-edge)" strokeWidth={1} />
+              <line x1={x0} x2={x1} y1={bot} y2={bot} stroke="var(--band-edge)" strokeWidth={1} />
+            </g>
+          );
         })}
         <path d={line} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" />
         {pts.filter((p) => p.rec?.status === "executed").map((p) => (
