@@ -25,7 +25,7 @@ It keeps your position earning, moves it only when moving pays, and shows you wh
 | | |
 |---|---|
 | **Live demo** | Hedera keeper: https://blackbox-keeper.vercel.app/dashboard?keeper=keeper1.blackbox.eth <br> Sepolia keeper: https://blackbox-keeper.vercel.app/dashboard?keeper=keeper2.blackbox.eth |
-| **Demo video** | _Link added after recording_ (script: [`docs/demo-script.md`](docs/demo-script.md)) |
+| **Demo video** | _Link added after recording_ (script: [`DEMO-SCRIPT.md`](DEMO-SCRIPT.md)) |
 | **X post** | _Link added after posting_ (drafts: [`X-POST.md`](X-POST.md)) |
 | **Source** | https://github.com/ahmardchain/BlackBox |
 | **Decision log (HCS)** | Topic [0.0.11735558](https://hashscan.io/testnet/topic/0.0.11735558) on Hedera testnet |
@@ -58,7 +58,7 @@ Formerly named Rangekeeper (the repo and first log records still use that name i
 
 <a href="#-demo"><img src="docs/demo-thumbnail.jpg" alt="Blackbox demo video (link added after recording)" width="720"></a>
 
-_The video link is added after recording. Script: [`docs/demo-script.md`](docs/demo-script.md)._
+_The video link is added after recording. Script: [`DEMO-SCRIPT.md`](DEMO-SCRIPT.md)._
 
 ### For judges: start here
 
@@ -443,7 +443,7 @@ Honest list of what isn't done or isn't perfect:
 |---|---|---|
 | **Hedera:** AI agent decides and executes at least one DeFi action on Hedera testnet | ✅ | WIDEN and two EXITs on SaucerSwap V2 ([Live proof](#-live-proof)) |
 | **Hedera:** public repo with README covering setup, architecture and how the agent decides | ✅ | [Getting started](#-getting-started), [Architecture](#-architecture), [How the agent decides](#-how-the-agent-decides) |
-| **Hedera:** demo video (≤5 min) showing a decision and the action | ⏳ | Recorded by the builder; link added above ([script](docs/demo-script.md)) |
+| **Hedera:** demo video (≤5 min) showing a decision and the action | ⏳ | Recorded by the builder; link added above ([script](DEMO-SCRIPT.md)) |
 | **Hedera bonus:** reacts to live data | ✅ | Pool ticks, swap logs, measured gas, mirror node exchange rate ([How Hedera is used](#-how-hedera-is-used)) |
 | **Hedera bonus:** guardrails and human approval for large moves | ✅ | [`guard.ts`](agent/src/keeper/guard.ts), Agent Kit policy, owner approval by wallet tx ([example](https://hashscan.io/testnet/transaction/0xde31b8212cc510f80928dc53693aa9e8a44942ec250e34cffd6ec4feebe31f36)) |
 | **Hedera bonus:** decision audit trail on HCS | ✅ | Topic [0.0.11735558](https://hashscan.io/testnet/topic/0.0.11735558), keeper-only submit key, public corrections |
@@ -456,7 +456,7 @@ Honest list of what isn't done or isn't perfect:
 | **ENS:** names registered on Sepolia and resolving | ✅ | `blackbox.eth`, `keeper1.blackbox.eth`, `keeper2.blackbox.eth` ([`docs/ens.json`](docs/ens.json)) |
 | **ENS:** no hard-coded values | ✅ | Records are written from keeper state and HCS config; the web reads them from ENS (fallback defaults noted in [Limits](#-limits)) |
 | **ENS:** link to a working live demo | ✅ | https://blackbox-keeper.vercel.app/dashboard?keeper=keeper2.blackbox.eth |
-| **ETHGlobal:** demo video, 2–4 min, the builder's own voice | ⏳ | Recorded by the builder ([script](docs/demo-script.md)) |
+| **ETHGlobal:** demo video, 2–4 min, the builder's own voice | ⏳ | Recorded by the builder ([script](DEMO-SCRIPT.md)) |
 | **ETHGlobal:** commit history, small commits from the start | ✅ | [Commit history](https://github.com/ahmardchain/BlackBox/commits/main), [`CHANGELOG.md`](CHANGELOG.md) |
 | **ETHGlobal:** AI-tool use documented, spec committed | ✅ | [AI-tool usage](#-ai-tool-usage), [`docs/build-prompt.md`](docs/build-prompt.md) |
 | **ETHGlobal:** Classic "From Scratch" | ✅ | [From Scratch statement](#from-scratch-track) |
@@ -591,7 +591,7 @@ All live in [`.env.example`](.env.example) (agent) and [`web/.env.example`](web/
 |---|---|
 | [`docs/build-prompt.md`](docs/build-prompt.md) | The spec given to the AI coding assistant |
 | [`docs/spike-report.md`](docs/spike-report.md) | Spike S1–S5 results with tx links, and the gotchas found |
-| [`docs/demo-script.md`](docs/demo-script.md) | Script for the demo video |
+| [`DEMO-SCRIPT.md`](DEMO-SCRIPT.md) | Script for the demo video |
 | [`docs/business.md`](docs/business.md) | Lean Canvas, business model, go-to-market, roadmap |
 | [`docs/validation.md`](docs/validation.md) | How feedback is collected, and the feedback log |
 | [`FEEDBACK.md`](FEEDBACK.md) | Uniswap developer feedback |
