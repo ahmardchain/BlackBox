@@ -45,7 +45,7 @@ const STYLE: Record<State, { ring: string; badge: React.ReactNode; label: string
   failed: { ring: "ring-red-400/50 bg-red-400/10 text-red-300", badge: <X className="h-3 w-3" />, label: "failed" },
 };
 
-export default function Workflow({ decision, config, isLatest }: { decision: DecisionRecord; config: ConfigRecord | null; isLatest: boolean }) {
+export default function Workflow({ decision, config, isLatest, column = false }: { decision: DecisionRecord; config: ConfigRecord | null; isLatest: boolean; column?: boolean }) {
   const mounted = useMounted();
   const steps = stepsFor(decision, config);
   const reached = steps.reduce((k, s, i) => (s.state === "done" || s.state === "failed" ? i : k), 0);   // last step the run reached
@@ -53,7 +53,7 @@ export default function Workflow({ decision, config, isLatest }: { decision: Dec
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+      <div className={column ? "hidden" : "mb-4 flex flex-wrap items-baseline justify-between gap-2"}>
         <h2 className="text-lg font-semibold">How the keeper decided</h2>
         <span className="text-xs muted">
           {isLatest ? "Latest decision" : "Selected decision"}: <b className="text-zinc-200">{decision.act}</b> · {mounted ? when : ""} · from <a className="link" href={hashscan.msg(decision.ts)} target="_blank" rel="noreferrer">HCS #{decision.seq}</a>
@@ -62,26 +62,26 @@ export default function Workflow({ decision, config, isLatest }: { decision: Dec
 
       <div className="relative">
         {/* the pipeline rail, with a pulse travelling as far as this run got */}
-        <div className="absolute left-[6%] right-[6%] top-6 hidden h-px bg-zinc-800 lg:block" />
-        <motion.div key={decision.seq} className="absolute top-6 hidden h-px bg-gradient-to-r from-emerald-400/0 via-emerald-400 to-emerald-400/0 lg:block"
+        {!column && <div className="absolute left-[6%] right-[6%] top-6 hidden h-px bg-zinc-800 lg:block" />}
+        {!column && <motion.div key={decision.seq} className="absolute top-6 hidden h-px bg-gradient-to-r from-emerald-400/0 via-emerald-400 to-emerald-400/0 lg:block"
           style={{ left: "6%", width: "12%" }}
           initial={{ x: "0%", opacity: 0 }}
           animate={{ x: [`0%`, `${(reached / (steps.length - 1)) * 633}%`], opacity: [0, 1, 1, 0] }}
-          transition={{ duration: 1.6 + reached * 0.25, repeat: Infinity, repeatDelay: 1.2, ease: "easeInOut" }} />
+          transition={{ duration: 1.6 + reached * 0.25, repeat: Infinity, repeatDelay: 1.2, ease: "easeInOut" }} />}
 
-        <ol className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-8 lg:gap-2">
+        <ol className={column ? "relative grid gap-3" : "relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-8 lg:gap-2"}>
           {steps.map((s, i) => {
             const st = STYLE[s.state];
             const Icon = s.icon;
             return (
-              <motion.li key={`${decision.seq}-${s.key}`} className="flex gap-3 lg:flex-col lg:items-center lg:text-center"
+              <motion.li key={`${decision.seq}-${s.key}`} className={column ? "flex gap-3" : "flex gap-3 lg:flex-col lg:items-center lg:text-center"}
                 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07, duration: 0.3 }}>
                 <div className={`relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ${st.ring}`}>
                   <Icon className="h-5 w-5" />
                   <span className={`absolute -bottom-1 -right-1 grid h-5 w-5 place-items-center rounded-full ring-2 ring-[var(--surface-1)] ${st.ring}`} title={st.label}>{st.badge}</span>
                   {s.state === "waiting" && <span className="absolute inset-0 animate-ping rounded-2xl ring-1 ring-amber-400/40" />}
                 </div>
-                <div className="min-w-0 lg:mt-2">
+                <div className={column ? "min-w-0 pt-1" : "min-w-0 lg:mt-2"}>
                   <div className={`text-sm font-medium ${s.state === "skipped" ? "text-zinc-500" : "text-zinc-100"}`}>{s.title}</div>
                   <div className="mt-0.5 text-xs leading-snug text-zinc-400 [overflow-wrap:anywhere]">{s.detail}</div>
                 </div>
@@ -90,7 +90,7 @@ export default function Workflow({ decision, config, isLatest }: { decision: Dec
           })}
         </ol>
       </div>
-      <p className="mt-4 text-xs muted">Rules run first and decide which moves are allowed; the LLM only picks among them. Every run ends with a record on Hedera. Pick any entry in the log below to see its run.</p>
+      <p className={column ? "hidden" : "mt-4 text-xs muted"}>Rules run first and decide which moves are allowed; the LLM only picks among them. Every run ends with a record on Hedera. Open any decision to see its run.</p>
     </div>
   );
 }
