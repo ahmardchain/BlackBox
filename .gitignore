@@ -8,3 +8,5 @@ dist/
 .DS_Store
 spike/out/*.local.json
 agent/state/
+web/.next/
+*.tsbuildinfo
