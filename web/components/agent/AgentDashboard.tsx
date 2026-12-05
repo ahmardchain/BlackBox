@@ -11,6 +11,7 @@ import { ArrowUpRight, BadgeCheck, ExternalLink, Fingerprint, ScrollText, Shield
 import { CORBEL_STYLE, Count } from "@/components/ui/corbel-sales-dashboard";
 import { KEEPER_URL, etherscan, hashscan, openRequest, tickToHbarUsd, tickToWethUsd, type DecisionRecord, type Feed } from "@/lib/feed";
 import { useMounted } from "@/lib/utils";
+import { UNIVERSAL_RESOLVER } from "@/lib/ens";
 import ApprovalCard, { type KeeperPending } from "../ApprovalCard";
 import RangeChart from "../RangeChart";
 import { RangeGauge, STATUS, StatusTag, ago, rangeAfter, usd, vsHold, when } from "../keeper/parts";
@@ -45,18 +46,20 @@ const Ext = ({ href, children }: { href: string; children: React.ReactNode }) =>
   <a href={href} target="_blank" rel="noreferrer" className="cb-muted inline-flex items-center gap-1 underline decoration-white/20 underline-offset-2 hover:text-[var(--cb-text)]">{children}<ArrowUpRight className="h-3 w-3" /></a>
 );
 
-export default function AgentDashboard({ initial }: { initial: Feed | null }) {
+const chainOf = (c?: string): Chain => (c === "sepolia" ? "sepolia" : "hedera");
+
+export default function AgentDashboard({ initial, keeper: wanted = null }: { initial: Feed | null; keeper?: string | null }) {
   const [feed, setFeed] = useState<Feed | null>(initial);
   const [err, setErr] = useState<string | null>(null);
   const [keeper, setKeeper] = useState<KeeperStatus | null>(null);
-  const [chain, setChain] = useState<Chain>("hedera");
+  const [chain, setChain] = useState<Chain>(chainOf(initial?.ens.keepers.find((k) => k.name === wanted?.toLowerCase())?.chain));
   const [chatBusy, setChatBusy] = useState(false);
   const mounted = useMounted();
 
   useEffect(() => {
     let stop = false;
     const pull = async () => {
-      try { const r = await fetch("/api/feed", { cache: "no-store" }); const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!stop) { setFeed(j); setErr(null); } }
+      try { const r = await fetch(`/api/feed${wanted ? `?keeper=${encodeURIComponent(wanted)}` : ""}`, { cache: "no-store" }); const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!stop) { setFeed(j); setErr(null); } }
       catch (e) { if (!stop) setErr((e as Error).message); }
     };
     const ping = async () => {
@@ -87,7 +90,9 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
   const { latest, config, range, tick, scored, hold, decisions, live } = chains[chain];
   const request = chain === "hedera" ? openRequest(feed) : null;
   const pending = chain === "hedera" ? keeper?.pending ?? null : null;
-  const agent = config?.agent ?? latest?.agent ?? "keeper";
+  const ensK = feed.ens.keepers.find((k) => chainOf(k.chain) === chain);
+  const ensErr = "error" in feed.ens ? feed.ens.error : null;
+  const agent = ensK?.name ?? config?.agent ?? latest?.agent ?? "keeper";
   const pos = latest ? latest.newPos ?? latest.pos : undefined;
   const now = mounted ? Date.now() / 1000 : 0;
   const stale = !mounted || !latest ? false : now - latest.at > 2 * 3600;
@@ -114,6 +119,12 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
             <span className="text-[17px]">Blackbox</span>
           </Link>
           <div className="flex items-center gap-2">
+            <form action="/dashboard" method="get" className="hidden items-center rounded-full bg-white/[0.06] pl-3 ring-1 ring-white/10 focus-within:ring-white/30 md:flex" role="search">
+              <span className="cb-faint text-[12px] font-semibold">ENS</span>
+              <input name="keeper" defaultValue={wanted ?? ""} placeholder={`keeper1.${feed.ens.parent}`} aria-label="Open a keeper by ENS name" spellCheck={false}
+                className="w-[190px] bg-transparent px-2 py-1.5 text-[13px] outline-none placeholder:text-zinc-500" />
+              <button type="submit" className="rounded-full px-3 py-1.5 text-[12.5px] font-semibold hover:bg-white/10">Open</button>
+            </form>
             <a href={hashscan.topic(feed.topic)} target="_blank" rel="noreferrer" className="hidden items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[13px] font-medium ring-1 ring-white/10 hover:bg-white/10 sm:inline-flex">
               <ScrollText className="h-3.5 w-3.5" />Audit log on HashScan
             </a>
@@ -122,6 +133,7 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
         </header>
 
         <main className="mx-auto w-full max-w-[1240px] px-4 pb-16 pt-5 sm:px-6">
+          {ensErr && <p role="alert" className="mb-4 rounded-2xl bg-amber-400/10 px-4 py-3 text-[13px] text-amber-200 ring-1 ring-amber-300/20">{ensErr}{feed.ens.keepers.length ? "" : ". Showing the default log instead."}</p>}
           {/* chain switcher: one card per chain, each with its own live summary */}
           <div role="tablist" aria-label="Chain" className="mb-4 grid grid-cols-2 gap-3">
             {(Object.keys(CHAINS) as Chain[]).map((k, i) => {
@@ -135,7 +147,7 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
                     <span className="truncate text-[13px] font-semibold sm:text-sm">{CHAINS[k].label}</span>
                     {c.latest && <span className="hidden shrink-0 sm:inline"><StatusTag s={c.latest.status} /></span>}
                   </div>
-                  <div className="cb-faint truncate text-[11.5px]">{CHAINS[k].dex}</div>
+                  <div className="cb-faint truncate text-[11.5px]">{feed.ens.keepers.find((x) => chainOf(x.chain) === k)?.name ?? CHAINS[k].dex}</div>
                   <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                     <span className="text-lg font-semibold tracking-[-0.02em] sm:text-xl">{c.latest ? usd(c.latest.n.valueUsd) : "–"}</span>
                     {c.hold !== null && <span className="text-[12.5px] font-semibold" style={{ color: c.hold >= 0 ? "var(--cb-up)" : "var(--cb-down)" }}>{c.hold >= 0 ? "+" : ""}{usd(c.hold)} vs hold</span>}
@@ -270,9 +282,9 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
                 <li className="flex gap-3">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-400/10 text-violet-300 ring-1 ring-violet-400/20"><Fingerprint className="h-4.5 w-4.5" /></span>
                   <div className="min-w-0 text-[13px]">
-                    <div className="font-semibold">A named agent</div>
-                    <div className="cb-muted">{agent}{signer ? <>, writing its log as Hedera account {signer}</> : null}. The LLM only explains or picks among moves the rules allow; it never sets amounts.</div>
-                    {signer && <Ext href={hashscan.account(signer)}>Account {signer}</Ext>}
+                    <div className="font-semibold">An agent with an ENS name</div>
+                    <div className="cb-muted">{ensK ? <>This page found the keeper by its name, {ensK.name}: pool, position and log topic come from its ENS records, not from the page.</> : <>{agent}.</>} The LLM only explains or picks among moves the rules allow; it never sets amounts.</div>
+                    {signer && <Ext href={hashscan.account(signer)}>Log signed by {signer}</Ext>}
                   </div>
                 </li>
               </ul>
@@ -302,6 +314,26 @@ export default function AgentDashboard({ initial }: { initial: Feed | null }) {
                 ))}
               </ol>
             </Card>
+
+            {/* identity, as resolved from ENS */}
+            {ensK && (
+              <Card i={11} className="lg:col-span-12">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <h2 className="text-[15px] font-semibold">{ensK.name} on ENS</h2>
+                    <p className="cb-faint text-xs">Resolved live through the ENSv2 Universal Resolver on Sepolia. Listed under {feed.ens.parent} with {feed.ens.keepers.length} keeper{feed.ens.keepers.length === 1 ? "" : "s"}; agent records follow ENSIP-26.</p>
+                  </div>
+                  <Ext href={etherscan.address(UNIVERSAL_RESOLVER)}>Universal Resolver</Ext>
+                </div>
+                <dl className="grid gap-x-6 gap-y-2.5 text-[13px] md:grid-cols-2">
+                  {ensK.address && <div className="min-w-0"><dt className="cb-faint text-[11.5px]">address (ETH)</dt><dd className="break-all font-mono text-[12.5px]"><a className="underline decoration-white/20" href={etherscan.address(ensK.address)} target="_blank" rel="noreferrer">{ensK.address}</a></dd></div>}
+                  {Object.entries(ensK.records).filter(([k]) => k !== "agent-context").map(([k, v]) => (
+                    <div key={k} className="min-w-0"><dt className="cb-faint text-[11.5px]">{k}</dt><dd className="break-all font-mono text-[12.5px]">{v}</dd></div>
+                  ))}
+                  {ensK.context && <div className="min-w-0 md:col-span-2"><dt className="cb-faint text-[11.5px]">agent-context</dt><dd className="cb-muted whitespace-pre-line text-[12.5px]">{ensK.context}</dd></div>}
+                </dl>
+              </Card>
+            )}
           </div>
 
           <p className="cb-faint mt-8 text-center text-[11px]">Testnet only. Agent orb, thinking trace and chat are Blackbox&apos;s own components, styled after AI components on 21st.dev.</p>

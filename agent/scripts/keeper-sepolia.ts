@@ -14,6 +14,7 @@ import { loadState, saveState, type KeeperState } from "../src/keeper/hedera.js"
 import { llmFromEnv } from "../src/engine/llm.js";
 import { DEFAULT_GUARDRAILS, type Guardrails } from "../src/engine/decide.js";
 import { ethers } from "ethers";
+import { syncEnsPosition } from "../src/ens/sync.js";
 import { fileURLToPath } from "node:url";
 import { resolve, dirname } from "node:path";
 
@@ -88,7 +89,7 @@ if (cmd === "adopt") {
   if (!fromBlock) throw new Error("could not find the position's mint in the last 200k blocks; set RK_FROM_BLOCK");
   const hst = loadState<KeeperState>(hederaStatePath);
   const topicId = process.env.RK_HCS_TOPIC ?? hst?.topicId;
-  const agent = process.env.RK_AGENT_NAME ?? hst?.agent ?? "keeper1.rangekeeper.eth";
+  const agent = process.env.RK_AGENT_NAME ?? "keeper2.blackbox.eth";
   const st = newEvmState(pool, tokenId, fromBlock, agent, topicId);
   saveState(statePath, st);
   console.log(`adopted Sepolia position #${tokenId} (minted in block ${fromBlock}) in pool ${pool}; decisions log to ${topicId ? hashscanTopic(topicId) : "(no HCS topic)"}`);
@@ -99,6 +100,8 @@ if (cmd === "adopt") {
   const every = Number(args[0] ?? 120) * 1000;
   for (;;) {
     try { report(await evmCycle(deps())); } catch (e: any) { console.error(`cycle failed: ${e.message}`); }
+    const st = loadState<EvmKeeperState>(statePath);         // keep the keeper's ENS name pointing at the live position
+    if (st?.positions.length) await syncEnsPosition(st.agent, st.positions[st.positions.length - 1], "sepolia", "Uniswap v3 USDC/WETH 0.05%", (m) => console.log(`  · ${m}`));
     await new Promise((r) => setTimeout(r, every));
   }
 } else if (cmd === "approve") {
@@ -110,6 +113,12 @@ if (cmd === "adopt") {
   const r = await evmResume(deps());
   console.log(`minted #${r.tokenId}: https://sepolia.etherscan.io/tx/${r.tx}`);
   if (r.hcs) console.log(`  HCS #${r.hcs.sequence}: ${hashscanSdkTx(r.hcs.txId)}`);
+} else if (cmd === "config") {
+  // re-publish the config record (e.g. after the agent's name or guardrails change)
+  const st = loadState<EvmKeeperState>(statePath);
+  if (!st) throw new Error("not adopted");
+  if (process.env.RK_AGENT_NAME) { st.agent = process.env.RK_AGENT_NAME; saveState(statePath, st); }
+  await postConfig(st);
 } else if (cmd === "status") {
   const st = loadState<EvmKeeperState>(statePath);
   console.log(st ? { ...st, decisions: Object.keys(st.decisions).length } : "not adopted");

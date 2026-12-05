@@ -7,7 +7,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "keeper": "tsx --env-file=../.env scripts/keeper.ts",
-    "keeper:sepolia": "tsx --env-file=../.env scripts/keeper-sepolia.ts"
+    "keeper:sepolia": "tsx --env-file=../.env scripts/keeper-sepolia.ts",
+    "ens": "tsx --env-file=../.env scripts/ens.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

@@ -2,7 +2,9 @@
 // both read from the mirror node. No keys, no private API.
 /** Record tags: blackbox/1 now; rangekeeper/1 for records written before the project was renamed. */
 const PROTOCOLS: unknown[] = ["blackbox/1", "rangekeeper/1"];
+import { ENS_PARENT, resolveDirectory, resolveKeeper, type EnsDirectory, type EnsKeeper } from "./ens";
 export const MIRROR = process.env.NEXT_PUBLIC_HEDERA_MIRROR ?? "https://testnet.mirrornode.hedera.com";
+/** Used only if ENS can't be read; the feed then says so (feed.ens.error). Normally topic and pools come from ENS. */
 export const TOPIC = process.env.NEXT_PUBLIC_RK_TOPIC ?? "0.0.11735558";
 export const POOL = process.env.NEXT_PUBLIC_RK_POOL ?? "0.0.9283328";
 export const KEEPER_URL = process.env.NEXT_PUBLIC_KEEPER_URL ?? "http://localhost:8787";
@@ -38,6 +40,7 @@ export interface Feed {
   sepolia: { decisions: DecisionRecord[]; config: (Omit<ConfigRecord, "owner"> & { owner: { evm: string } }) | null; live: { tick: number; at: number } | null };   // Uniswap v3 keeper, same topic
   other: number;                                    // messages on the topic that are not Blackbox records (blackbox/1, or rangekeeper/1 from before the rename)
   fetchedAt: number;
+  ens: EnsDirectory | { parent: string; keepers: EnsKeeper[]; error: string };   // error: ENS unreadable, or the requested name is not a keeper   // where topic and pools came from
 }
 
 const bytes = (s: string): Uint8Array => (typeof atob === "function" ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : new Uint8Array(Buffer.from(s, "base64")));
@@ -66,19 +69,19 @@ function joinChunks(msgs: RawMsg[]): { sequence_number: number; consensus_timest
   });
 }
 
-async function topicMessages(limit = 100) {
-  const r = await fetch(`${MIRROR}/api/v1/topics/${TOPIC}/messages?order=desc&limit=${limit}`, { cache: "no-store" });
+async function topicMessages(topic: string, limit = 100) {
+  const r = await fetch(`${MIRROR}/api/v1/topics/${topic}/messages?order=desc&limit=${limit}`, { cache: "no-store" });
   if (!r.ok) throw new Error(`mirror node ${r.status}`);
   return joinChunks(((await r.json()).messages ?? []) as RawMsg[]);
 }
 
-let poolEvm: string | undefined;
-async function liveTick(): Promise<{ tick: number; at: number } | null> {
+const poolEvm: Record<string, string> = {};
+async function liveTick(pool: string): Promise<{ tick: number; at: number } | null> {
   try {
-    poolEvm ??= (await (await fetch(`${MIRROR}/api/v1/contracts/${POOL}`, { cache: "force-cache" })).json()).evm_address as string;
+    poolEvm[pool] ??= (await (await fetch(`${MIRROR}/api/v1/contracts/${pool}`, { cache: "force-cache" })).json()).evm_address as string;
     const r = await fetch(`${MIRROR}/api/v1/contracts/call`, {
       method: "POST", headers: { "content-type": "application/json" }, cache: "no-store",
-      body: JSON.stringify({ data: "0x3850c7bd", to: poolEvm, estimate: false, block: "latest" }),   // slot0()
+      body: JSON.stringify({ data: "0x3850c7bd", to: poolEvm[pool], estimate: false, block: "latest" }),   // slot0()
     });
     const hex: string = (await r.json()).result;
     let tick = parseInt(hex.slice(2 + 64, 2 + 128).slice(-6), 16);                                   // int24
@@ -99,8 +102,20 @@ async function evmTick(pool: string): Promise<{ tick: number; at: number } | nul
   } catch { return null; }
 }
 
-export async function loadFeed(): Promise<Feed> {
-  const [msgs, live] = await Promise.all([topicMessages(), liveTick()]);
+/** Load everything for the keepers named on ENS. `keeper` (an ENS name) may replace the listed keeper on its chain. */
+export async function loadFeed(keeper?: string): Promise<Feed> {
+  let ens: Feed["ens"];
+  try {
+    const dir = await resolveDirectory();
+    if (keeper && !dir.keepers.some((k) => k.name === keeper.toLowerCase())) {
+      const k = await resolveKeeper(keeper).catch(() => null);
+      ens = k ? { ...dir, keepers: [...dir.keepers.filter((x) => x.chain !== k.chain), k] }
+        : { ...dir, error: `${keeper} is not a Blackbox keeper on ENS (it has no blackbox.chain record)` };
+    } else ens = dir;
+  } catch (e) { ens = { parent: ENS_PARENT, keepers: [], error: (e as Error).message }; }
+  const hk = ens.keepers.find((k) => k.chain === "hedera-testnet"), sk = ens.keepers.find((k) => k.chain === "sepolia");
+  const topic = hk?.hcsTopic ?? sk?.hcsTopic ?? TOPIC, pool = hk?.pool ?? POOL;
+  const [msgs, live] = await Promise.all([topicMessages(topic), liveTick(pool)]);
   const decisions: DecisionRecord[] = [];
   let config: ConfigRecord | null = null, other = 0;
   const sepolia: Feed["sepolia"] = { decisions: [], config: null, live: null };
@@ -117,8 +132,9 @@ export async function loadFeed(): Promise<Feed> {
     if (j.kind === "config") { if (!config) config = { ...j, ...meta }; }
     else decisions.push({ ...j, kind: "decision", ...meta });
   }
-  if (sepolia.config?.pool) sepolia.live = await evmTick(sepolia.config.pool);
-  return { topic: TOPIC, pool: POOL, live, decisions, config, sepolia, other, fetchedAt: Date.now() / 1000 };
+  const sPool = sk?.pool ?? sepolia.config?.pool;
+  if (sPool) sepolia.live = await evmTick(sPool);
+  return { topic, pool, live, decisions, config, sepolia, other, fetchedAt: Date.now() / 1000, ens };
 }
 
 /** An approval request is open if no later record answered it and it is under 10 minutes old. */

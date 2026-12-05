@@ -14,6 +14,7 @@ import { llmFromEnv } from "../src/engine/llm.js";
 import { DEFAULT_GUARDRAILS, type Guardrails } from "../src/engine/decide.js";
 import { fileURLToPath } from "node:url";
 import { resolve, dirname } from "node:path";
+import { syncEnsPosition } from "../src/ens/sync.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const statePath = process.env.RK_STATE ?? resolve(here, "../state/hedera.json");
@@ -131,7 +132,7 @@ if (cmd === "adopt") {
   const tokenSN = args[0];
   if (!tokenSN) throw new Error("usage: adopt <tokenSN> [poolId]");
   const poolId = args[1] ?? process.env.RK_POOL ?? "0.0.9283328";
-  const agent = process.env.RK_AGENT_NAME ?? "keeper1.rangekeeper.eth";
+  const agent = process.env.RK_AGENT_NAME ?? "keeper1.blackbox.eth";
   let topicId = process.env.RK_HCS_TOPIC;
   if (!topicId) {
     const t = await createTopic(client, `blackbox/1 decision log for ${agent}`, key);
@@ -148,6 +149,8 @@ if (cmd === "adopt") {
   serveControl(Number(process.env.RK_CONTROL_PORT ?? 8787));
   for (;;) {
     try { report(await serial(() => cycle(deps()))); } catch (e: any) { console.error(`cycle failed: ${e.message}`); }
+    const st = loadState(statePath);                         // keep the keeper's ENS name pointing at the live position
+    if (st?.positions.length) await syncEnsPosition(st.agent, st.positions[st.positions.length - 1], "hedera-testnet", "SaucerSwap V2 USDC/WHBAR", (m) => console.log(`  · ${m}`));
     await new Promise((r) => setTimeout(r, every));
   }
 } else if (cmd === "approve") {
