@@ -52,4 +52,4 @@ This is a plan written during the hackathon, not a description of traction. Blac
 
 ## Validation
 
-None from outside the team yet. Only the builder has used Blackbox. The first step is the testnet feedback cycle above. Results will be added here as they come in, unedited.
+None from outside the team yet. Only the builder has used Blackbox so far. Feedback is now collected in public as [GitHub issues labelled `feedback`](https://github.com/ahmardchain/BlackBox/issues?q=label%3Afeedback), from the "Give feedback" button on the dashboard. The plan for where to ask and how to follow up is in [`validation.md`](validation.md). Results go there as they come in, unedited.

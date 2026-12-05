@@ -172,7 +172,7 @@ All project code in this repo was written after Dec 3, 2026, 18:00 Lagos. We use
 
 ## Business model, go-to-market and roadmap
 
-The full plan, with a Lean Canvas, is in [`docs/business.md`](docs/business.md). These are plans, not traction. Nobody outside the team has used Blackbox yet.
+The full plan, with a Lean Canvas, is in [`docs/business.md`](docs/business.md). These are plans, not traction. Nobody outside the team has used Blackbox yet. Feedback is collected in public as [GitHub issues labelled `feedback`](https://github.com/ahmardchain/BlackBox/issues?q=label%3Afeedback) (the "Give feedback" button on the dashboard); see [`docs/validation.md`](docs/validation.md).
 
 - **Who it's for:** SaucerSwap V2 LPs on Hedera first, then Uniswap LPs on L2s, then wallets and DEXs that embed it.
 - **How it earns:** a performance fee only on gains **vs just holding** (proposed 10%), plus a free tier for one position. The agent earns only when it beats doing nothing.
