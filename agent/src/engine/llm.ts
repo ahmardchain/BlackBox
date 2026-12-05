@@ -1,6 +1,7 @@
 // LLM layer: Claude may pick ONLY among the actions the deterministic engine + guardrails allowed.
 // If the model is unavailable, refuses, times out, or answers outside the allowed set, we use the rules pick.
 import Anthropic from "@anthropic-ai/sdk";
+import "../net.js";
 import type { Action, Candidate, Decision } from "./decide.js";
 
 export const LLM_MODEL = "claude-opus-5-5";
@@ -11,6 +12,7 @@ export interface Choice {
   source: "llm" | "rules";
   fallbackReason?: string;        // why the LLM answer was not used
   model?: string;
+  explainedBy?: string;           // set when the rules decided and the LLM only wrote the plain-English explanation
 }
 
 /** Transport: returns the raw JSON text the model produced, or throws. Injected so tests never hit the network. */
@@ -24,6 +26,15 @@ Rules:
 - Write NO numbers, amounts, percentages or prices in "reason" (no digits, no "$"). The exact numbers are appended to your sentence automatically from the engine.
 - Each candidate's net benefit vs doing nothing splits into fee_gain_vs_hold_usd (extra fees minus cost) and price_effect_vs_hold_usd (how the new position is expected to fare as the price moves). Only say fees outweigh the cost if fee_gain_vs_hold_usd is positive; otherwise credit the price effect.
 - Prefer the engine's pick unless the inputs clearly show it is worse (for example its net benefit barely clears the minimum while a calmer option is close).
+- No jargon: say "price left your range" not "out of range tick", "fees" not "yield".`;
+
+const EXPLAIN_SYSTEM = `You are Rangekeeper, a careful keeper for a concentrated-liquidity LP position.
+The action has ALREADY been decided by a deterministic engine and the owner's guardrails ("engine_pick"); you cannot change it.
+Your job: explain WHY that action is right now, in one or two short plain-English sentences for a non-expert.
+Rules:
+- Write NO numbers, amounts, percentages or prices (no digits, no "$"). The exact numbers are appended automatically from the engine.
+- If "forced" is set, say plainly which safety rule forced it. If only one action was allowed, say why the others were ruled out (use each candidate's "blocked_by" or "trigger").
+- For a hold, say what the keeper is watching for (for example how close the price is to an edge of the range) without numbers.
 - No jargon: say "price left your range" not "out of range tick", "fees" not "yield".`;
 
 /** Split a candidate's net benefit vs HOLD into fees-minus-cost and the price-scenario effect. */
@@ -105,9 +116,9 @@ export function numbersLine(c: Candidate, hours: number, hold?: Candidate): stri
 /** Pick the final action. Never returns an action outside decision.allowed. */
 export async function choose(d: Decision, call: LlmCall | null, model = call?.model ?? LLM_MODEL): Promise<Choice> {
   const rules = (why: string): Choice => ({ action: d.action, reason: d.summary, source: "rules", fallbackReason: why });
-  if (d.forced) return rules(`forced by guardrail (${d.forced}); LLM not consulted`);
-  if (d.allowed.length <= 1) return rules("only one action allowed; LLM not consulted");
   if (!call) return rules("no LLM configured");
+  if (d.forced) return explain(d, call, model, `forced by guardrail (${d.forced}); LLM did not choose`);
+  if (d.allowed.length <= 1) return explain(d, call, model, "only one action allowed; LLM did not choose");
 
   let raw: string;
   try {
@@ -130,6 +141,26 @@ export async function choose(d: Decision, call: LlmCall | null, model = call?.mo
     action, reason: words + sep + numbersLine(c, d.inputs.horizonHours, d.candidates.find((x) => x.action === "HOLD")), source: "llm", model,
     ...(usable ? {} : { fallbackReason: "LLM text contained numbers; engine wording used, LLM action kept" }),
   };
+}
+
+/**
+ * The rules have already fixed the action; ask the LLM only to explain it in plain words.
+ * The action can never change here (the schema allows only the engine's pick, and we ignore the answer's action anyway).
+ * Same number rule as choose(): digits or "$" in the text mean the engine's own summary is used.
+ */
+export async function explain(d: Decision, call: LlmCall, model: string, why: string): Promise<Choice> {
+  const base: Choice = { action: d.action, reason: d.summary, source: "rules", fallbackReason: why };
+  let text = "";
+  try {
+    const parsed = JSON.parse(await call(EXPLAIN_SYSTEM, JSON.stringify(compact(d)), schemaFor([d.action])));
+    text = typeof parsed?.reason === "string" ? parsed.reason.trim() : "";
+  } catch (e) {
+    return { ...base, fallbackReason: `${why}; LLM explanation unavailable: ${(e as Error).message ?? "bad answer"}` };
+  }
+  if (!text || /[0-9$]/.test(text)) return { ...base, fallbackReason: `${why}; LLM explanation contained numbers or was empty, engine wording used` };
+  const c = d.candidates.find((x) => x.action === d.action) ?? d.chosen;
+  const sep = /[.!?]$/.test(text) ? " " : ". ";
+  return { ...base, reason: text + sep + numbersLine(c, d.inputs.horizonHours, d.candidates.find((x) => x.action === "HOLD")), explainedBy: model };
 }
 
 export const GROQ_MODEL = "openai/gpt-oss-120b";

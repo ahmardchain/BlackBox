@@ -208,7 +208,7 @@ export default function KeeperApp({ initial }: { initial: Feed | null }) {
           {sel && (
             <>
               <div className="cb-faint flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
-                <StatusTag s={sel.status} /><span>{mounted ? when(sel.at) : ""}</span><span>{sel.by === "llm" ? "LLM pick within the allowed moves" : "Rules pick"}</span>
+                <StatusTag s={sel.status} /><span>{mounted ? when(sel.at) : ""}</span><span>{sel.by === "llm" ? "LLM pick within the allowed moves" : sel.xby ? "Rules pick, explained by the LLM" : "Rules pick"}</span>
               </div>
               <p className="text-[14px] leading-relaxed">{sel.why}</p>
               {sel.score && <p className="cb-well rounded-[14px] p-3.5 text-[13px]">{sel.score}</p>}

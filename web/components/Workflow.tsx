@@ -15,7 +15,9 @@ export function stepsFor(d: DecisionRecord, cfg: ConfigRecord | null): Step[] {
   const hold = d.act === "HOLD";
   const llm: Step = d.by === "llm"
     ? { key: "llm", title: "LLM picks", icon: Sparkles, state: "done", detail: <>Chose <b>{d.act}</b> from {d.allowed.length} allowed moves{cfg ? <> ({cfg.llm})</> : null}</> }
-    : { key: "llm", title: "LLM picks", icon: Sparkles, state: "skipped", detail: d.allowed.length <= 1 ? "Not consulted: only one move allowed" : "Rules pick used (LLM answer unusable)" };
+    : d.xby
+      ? { key: "llm", title: "LLM explains", icon: Sparkles, state: "done", detail: <>Only {d.allowed.length === 1 ? "one move was" : "the rules' move was"} allowed, so the LLM wrote why ({d.xby}) but did not choose</> }
+      : { key: "llm", title: "LLM picks", icon: Sparkles, state: "skipped", detail: d.allowed.length <= 1 ? "Not consulted: only one move allowed" : "Rules pick used (LLM answer unusable)" };
   const guard: Step = d.status === "blocked"
     ? { key: "guard", title: "Guardrails", icon: ShieldCheck, state: "failed", detail: d.err ?? "Blocked by policy" }
     : { key: "guard", title: "Guardrails", icon: ShieldCheck, state: "done", detail: hold ? "Holding: nothing to check" : "Allowed, fresh, within your limits" };
@@ -90,7 +92,7 @@ export default function Workflow({ decision, config, isLatest, column = false }:
           })}
         </ol>
       </div>
-      <p className={column ? "hidden" : "mt-4 text-xs muted"}>Rules run first and decide which moves are allowed; the LLM only picks among them. Every run ends with a record on Hedera. Open any decision to see its run.</p>
+      <p className={column ? "hidden" : "mt-4 text-xs muted"}>Rules run first and decide which moves are allowed; the LLM only picks among them, and explains the move in plain words. Every run ends with a record on Hedera. Open any decision to see its run.</p>
     </div>
   );
 }

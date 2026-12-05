@@ -87,7 +87,7 @@ export interface LogRecord {
   p: string; id: string; agent: string; chain: string; t: string; pos: string;
   status: "held" | "executed" | "awaiting-approval" | "blocked" | "failed";
   act: string; by: "llm" | "rules"; allowed: string[];
-  why: string;
+  why: string; xby?: string;      // xby: model that wrote "why" when the rules (not the LLM) chose the action
   n: { valueUsd: number; netUsd?: number; feesUsd?: number; costUsd?: number; tick: number; range: [number, number]; newRange?: [number, number] };
   src: { price: string; volume: string; gas: string };
   score?: string;
@@ -103,6 +103,7 @@ export function buildRecord(s: StoredDecision, agent: string, status: LogRecord[
     p: PROTOCOL, id: s.id, agent, chain: "hedera-testnet", t: new Date(s.at * 1000).toISOString(), pos: s.tokenSN.toString(),
     status, act: s.choice.action, by: s.choice.source, allowed: d.allowed,
     why: s.choice.reason,
+    ...(s.choice.explainedBy ? { xby: s.choice.explainedBy } : {}),
     n: {
       valueUsd: r2(d.positionValueUsd), netUsd: r2(c.netBenefitUsd), feesUsd: r2(c.expectedFeesUsd), costUsd: r2(c.costUsd),
       tick: s.tick, range: s.range,

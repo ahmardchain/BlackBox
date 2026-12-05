@@ -49,12 +49,31 @@ describe("LLM chooser", () => {
     expect(c.reason).toMatch(/fees minus cost [+-]\$\d+\.\d\d, price-move effect [+-]\$\d+\.\d\d/);
   });
 
-  it("never consults the LLM on a forced stop-loss or a single allowed action", async () => {
+  it("on a forced stop-loss or a single allowed action the LLM only explains; it cannot change the action", async () => {
     const d = outAbove();
-    let called = false;
-    const spy: LlmCall = async () => { called = true; return "{}"; };
-    await choose({ ...d, forced: "stop-loss", action: "EXIT" }, spy);
-    await choose({ ...d, allowed: ["HOLD"] }, spy);
-    expect(called).toBe(false);
+    const schemas: any[] = [];
+    const spy: LlmCall = async (_s, _u, schema) => { schemas.push(schema); return JSON.stringify({ action: "RECENTER", reason: "Your safety limit was hit, so the keeper is getting out." }); };
+    const forced = await choose({ ...d, forced: "stop-loss", action: "EXIT", allowed: ["EXIT"] }, spy, "m");
+    expect(forced.action).toBe("EXIT");
+    expect(forced.source).toBe("rules");
+    expect(forced.explainedBy).toBe("m");
+    expect(forced.reason).toMatch(/^Your safety limit was hit.*Engine figures/);
+    expect(schemas[0].properties.action.enum).toEqual(["EXIT"]);
+    const single = await choose({ ...d, allowed: ["HOLD"], action: "HOLD" }, spy, "m");
+    expect(single.action).toBe("HOLD");
+    expect(single.explainedBy).toBe("m");
+  });
+
+  it("keeps the engine wording when the explanation fails or contains numbers", async () => {
+    const d = { ...outAbove(), allowed: ["HOLD" as const], action: "HOLD" as const };
+    const down: LlmCall = async () => { throw new Error("down"); };
+    const nums: LlmCall = async () => JSON.stringify({ action: "HOLD", reason: "Price is 3% from the edge." });
+    for (const call of [down, nums]) {
+      const c = await choose(d, call, "m");
+      expect(c.reason).toBe(d.summary);
+      expect(c.explainedBy).toBeUndefined();
+      expect(c.fallbackReason).toContain("only one action allowed");
+    }
+    expect((await choose(d, null)).fallbackReason).toBe("no LLM configured");
   });
 });

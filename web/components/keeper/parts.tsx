@@ -174,7 +174,7 @@ export function AgentFeed({ decisions, config, limit, onOpen }: { decisions: Dec
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
               <b className="font-semibold">{d.agent}</b>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--cb-well)] px-2 py-0.5 text-[11px] font-semibold cb-muted">
-                {d.by === "llm" ? <><Sparkles size={11} aria-hidden="true" />LLM pick{config ? ` · ${config.llm.replace(/^[^:]+:/, "")}` : ""}</> : <><ListChecks size={11} aria-hidden="true" />Rules pick</>}
+                {d.by === "llm" ? <><Sparkles size={11} aria-hidden="true" />LLM pick{config ? ` · ${config.llm.replace(/^[^:]+:/, "")}` : ""}</> : d.xby ? <><ListChecks size={11} aria-hidden="true" />Rules pick · <Sparkles size={11} aria-hidden="true" />explained by LLM</> : <><ListChecks size={11} aria-hidden="true" />Rules pick</>}
               </span>
               <span className="cb-faint">{mounted ? ago(d.at) : ""}</span>
             </div>
@@ -221,7 +221,7 @@ export function DecisionsTable({ decisions, onOpen }: { decisions: DecisionRecor
               <td className="cb-muted whitespace-nowrap px-3.5 py-1.5 max-md:hidden">{mounted ? when(d.at) : ""}</td>
               <td className="whitespace-nowrap px-3.5 py-1.5 font-semibold">{d.act}</td>
               <td className="whitespace-nowrap px-3.5 py-1.5"><StatusTag s={d.status} /></td>
-              <td className="cb-muted whitespace-nowrap px-3.5 py-1.5 max-lg:hidden">{d.by === "llm" ? "LLM, within allowed moves" : "Rules"}</td>
+              <td className="cb-muted whitespace-nowrap px-3.5 py-1.5 max-lg:hidden">{d.by === "llm" ? "LLM, within allowed moves" : d.xby ? "Rules (LLM explained)" : "Rules"}</td>
               <td className="whitespace-nowrap px-3.5 py-1.5 text-right">{usd(d.n.valueUsd)}</td>
               <td className="whitespace-nowrap px-3.5 py-1.5 text-right max-lg:hidden">{d.act === "HOLD" || d.n.netUsd === undefined ? <span className="cb-faint">–</span> : `${d.n.netUsd >= 0 ? "+" : ""}${usd(d.n.netUsd)} / 24h`}</td>
               <td className="whitespace-nowrap py-1.5 pl-3.5 pr-5 text-[12.5px]" onClick={(e) => e.stopPropagation()}>

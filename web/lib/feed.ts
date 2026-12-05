@@ -15,7 +15,7 @@ export interface DecisionRecord {
   seq: number; ts: string; at: number;              // HCS sequence number and consensus timestamp
   id?: string; agent: string; t: string; pos: string;
   status: "held" | "executed" | "awaiting-approval" | "blocked" | "failed";
-  act: "HOLD" | "RECENTER" | "WIDEN" | "EXIT"; by: "llm" | "rules"; allowed: string[]; why: string;
+  act: "HOLD" | "RECENTER" | "WIDEN" | "EXIT"; by: "llm" | "rules"; allowed: string[]; why: string; xby?: string;   // xby: LLM that wrote "why" when the rules chose
   n: { valueUsd: number; netUsd?: number; feesUsd?: number; costUsd?: number; tick: number; range: [number, number]; newRange?: [number, number] };
   src: { price: string; volume: string; gas: string };
   score?: string; tx?: string[]; newPos?: string; err?: string; approvedBy?: string;
