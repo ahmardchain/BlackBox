@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { UniswapV3 } from "../chains/evm/uniswapv3.js";
 import { UniswapObserver, evmDecisionInput, type EvmSnapshot } from "../chains/evm/observe.js";
-import { UniswapExecutor, type EvmExecResult } from "../chains/evm/execute.js";
+import { UniswapExecutor, PartialError, type EvmExecResult } from "../chains/evm/execute.js";
 import { evmPositionEvents } from "../chains/evm/ledger.js";
 import { ledgerScore, type SwapRecord } from "../chains/hedera/ledger.js";
 import { buildRecord, encodeRecord, type StoredDecision, type LogRecord } from "../chains/hedera/kit.js";
@@ -29,6 +29,8 @@ export interface EvmKeeperState {
   decisions: Record<string, StoredDecision>;
   pending?: string;
   lastLogged?: { action: string; status: string; at: number };
+  /** A move that closed the old position but did not mint the new one: tokens wait in the owner's wallet for `resume`. */
+  stranded?: { decisionId: string; at: number; tickLower: number; tickUpper: number; amount0: string; amount1: string; why: string };
 }
 
 export interface EvmKeeperDeps {
@@ -85,6 +87,15 @@ async function run(d: EvmKeeperDeps, st: EvmKeeperState, stored: StoredDecision,
       : await ex.moveRange(action, stored.tokenSN, cand!.range!.tickLower, cand!.range!.tickUpper, opts);
   } catch (e) {
     const error = String((e as Error).message ?? e).slice(0, 240);
+    if (e instanceof PartialError && cand?.range) {
+      // record what DID happen (close, maybe swap) so the score stays right, and stop cycling on the burned position
+      const sw = e.swapped;
+      const a0 = e.withdrawn.amount0 + (sw ? (sw.tokenIn === 0 ? -sw.amountIn : sw.amountOut) : 0n);
+      const a1 = e.withdrawn.amount1 + (sw ? (sw.tokenIn === 1 ? -sw.amountIn : sw.amountOut) : 0n);
+      st.actions.push({ t: stored.at, action, decisionId: stored.id, tx: e.steps.map((s) => s.tx), gasEth: e.steps.reduce((s, x) => s + x.gasEth, 0),
+        swapped: sw ? { ...sw, tx: e.steps.find((s) => s.name.startsWith("swap"))?.tx } : undefined });
+      st.stranded = { decisionId: stored.id, at: stored.at, tickLower: cand.range.tickLower, tickUpper: cand.range.tickUpper, amount0: a0.toString(), amount1: a1.toString(), why: error };
+    }
     const hcs = d.hcsSubmit ? await d.hcsSubmit(record(st, stored, "failed", { err: error, score: score.sentence })) : undefined;
     return { status: "failed", error, hcs };
   }
@@ -100,6 +111,7 @@ export async function evmCycle(d: EvmKeeperDeps): Promise<EvmCycleResult> {
   const log = d.log ?? (() => {});
   const st = loadState<EvmKeeperState>(d.statePath);
   if (!st) throw new Error(`No keeper state at ${d.statePath}; run "keeper-sepolia adopt" first.`);
+  if (st.stranded) throw new Error(`decision ${st.stranded.decisionId} closed the old position but its mint did not land; tokens are in the owner's wallet. Run "keeper:sepolia resume" to mint [${st.stranded.tickLower}, ${st.stranded.tickUpper}).`);
   const tokenId = BigInt(st.positions[st.positions.length - 1]);
   log(`reading pool ${st.pool}, position #${tokenId}`);
   const snap = await new UniswapObserver(d.u).snapshot(st.pool, tokenId);
@@ -149,4 +161,33 @@ export async function evmApprove(d: EvmKeeperDeps, decisionId: string, by: strin
   if (r.hcs) st.lastLogged = { action: stored.choice.action, status: r.status!, at: Date.now() / 1000 };
   saveState(d.statePath, st);
   return r;
+}
+
+/**
+ * Owner-run: finish a stranded move by minting the range its decision chose, with the tokens that move withdrew
+ * (capped by the wallet balance). Logged to HCS as the decision's completion, with a note saying the owner resumed it.
+ */
+export async function evmResume(d: EvmKeeperDeps): Promise<{ tokenId: bigint; tx: string; hcs?: { sequence: number; txId: string } }> {
+  const st = loadState<EvmKeeperState>(d.statePath)!;
+  const s = st.stranded;
+  if (!s) throw new Error("nothing to resume");
+  const stored = st.decisions[s.decisionId];
+  const ps = await d.u.poolState(st.pool);
+  const [b0, b1] = await Promise.all([d.u.erc20(ps.token0).balanceOf(d.u.me), d.u.erc20(ps.token1).balanceOf(d.u.me)]);
+  const min = (a: bigint, b: bigint) => (a < b ? a : b);
+  const m = await d.u.mint({ token0: ps.token0, token1: ps.token1, fee: ps.fee, tickLower: s.tickLower, tickUpper: s.tickUpper, amount0: min(BigInt(s.amount0), b0), amount1: min(BigInt(s.amount1), b1) });
+  if (m.tokenId === undefined) throw new Error(`mint ${m.rcpt.hash} landed but no position id in its logs`);
+  const gasEth = Number(m.rcpt.gasUsed * (m.rcpt.gasPrice ?? 0n)) / 1e18;
+  const act = st.actions.find((a) => a.decisionId === s.decisionId);
+  if (act) { act.tx.push(m.rcpt.hash); act.newPos = m.tokenId.toString(); act.gasEth += gasEth; }
+  st.positions.push(m.tokenId.toString());
+  st.stranded = undefined;
+  const all = act?.tx ?? [m.rcpt.hash];
+  const hcs = d.hcsSubmit && stored
+    ? await d.hcsSubmit(encodeRecord(buildRecord(stored, st.agent, "executed", { chain: CHAIN, tx: all, newPos: m.tokenId.toString(),
+        err: `completed by owner resume: the keeper's mint ran out of gas after the close and swap; resume minted the same range` })))
+    : undefined;
+  if (act && hcs) act.hcsSeq = hcs.sequence;
+  saveState(d.statePath, st);
+  return { tokenId: m.tokenId, tx: m.rcpt.hash, hcs };
 }

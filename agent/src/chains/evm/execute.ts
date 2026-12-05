@@ -33,6 +33,10 @@ function parse(rcpt: ethers.TransactionReceipt, name: Ev) {
 }
 
 export class PlainError extends Error {}
+/** The move stopped half-way (old position closed, new one not minted). Carries what did happen so it can be recorded. */
+export class PartialError extends PlainError {
+  constructor(msg: string, readonly steps: EvmStep[], readonly withdrawn: { amount0: bigint; amount1: bigint; principal: { amount0: bigint; amount1: bigint } }, readonly swapped?: EvmExecResult["swapped"]) { super(msg); }
+}
 
 export class UniswapExecutor {
   constructor(readonly u: UniswapV3) {}
@@ -102,7 +106,14 @@ export class UniswapExecutor {
     }
 
     log(`minting [${tickLower}, ${tickUpper})`);
-    const m = await this.u.mint({ token0, token1, fee, tickLower, tickUpper, amount0: a0, amount1: a1 });
+    // The old position is already closed: never stop here on one failed mint. Retry once (fresh estimate + headroom).
+    let m: Awaited<ReturnType<UniswapV3["mint"]>>;
+    try { m = await this.u.mint({ token0, token1, fee, tickLower, tickUpper, amount0: a0, amount1: a1 }); }
+    catch (e) {
+      log(`mint failed (${String((e as Error).message).slice(0, 80)}); retrying once`);
+      try { m = await this.u.mint({ token0, token1, fee, tickLower, tickUpper, amount0: a0, amount1: a1 }); }
+      catch (e2) { throw new PartialError(`closed #${tokenId}${swapped ? " and swapped" : ""}, but minting the new range failed twice: ${String((e2 as Error).message).slice(0, 120)}. The tokens are in the owner's wallet.`, steps, w, swapped); }
+    }
     if (m.tokenId === undefined) throw new PlainError(`Mint succeeded (tx ${m.rcpt.hash}) but the new position id was not found in its logs.`);
     steps.push(this.step(`mint new position #${m.tokenId} in [${tickLower}, ${tickUpper})`, m.rcpt));
     const inc = parse(m.rcpt, "IncreaseLiquidity")[0];

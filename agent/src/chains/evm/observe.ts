@@ -63,7 +63,7 @@ export class UniswapObserver {
     const exitUsd = gasUsd(EVM_GAS_UNITS.close + EVM_GAS_UNITS.swap);
 
     const me = this.u.me.toLowerCase();
-    const swaps = await this.swaps(pool, block - BLOCKS_PER_DAY, block);
+    const swaps = await this.swaps(pool, block - BLOCKS_PER_DAY, block - 3);   // stay behind the head: load-balanced RPC nodes lag
     let othersUsd24h = 0, ownUsd24h = 0;
     for (const s of swaps) {
       const usd = Math.abs(Number(s.amount0)) / 10 ** dec0 * usd0;

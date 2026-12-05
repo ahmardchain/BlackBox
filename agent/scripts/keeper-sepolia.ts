@@ -4,11 +4,12 @@
 //   once                     one cycle
 //   loop [seconds]           repeat cycles (default every 120 s)
 //   approve <decisionId>     owner approves a pending above-threshold action (CLI)
+//   resume                   owner: finish a move whose mint failed after the close (tokens wait in the wallet)
 //   status                   print state
 import { UniswapV3, SEPOLIA_UNISWAP as A } from "../src/chains/evm/uniswapv3.js";
 import { SaucerSwapV2, configFromEnv } from "../src/chains/hedera/saucerswap.js";
 import { hcsClient, submitMessage, hashscanSdkTx, hashscanTopic } from "../src/chains/hedera/hcs.js";
-import { evmCycle, evmApprove, newEvmState, CHAIN, type EvmKeeperDeps, type EvmKeeperState } from "../src/keeper/uniswap.js";
+import { evmCycle, evmApprove, evmResume, newEvmState, CHAIN, type EvmKeeperDeps, type EvmKeeperState } from "../src/keeper/uniswap.js";
 import { loadState, saveState, type KeeperState } from "../src/keeper/hedera.js";
 import { llmFromEnv } from "../src/engine/llm.js";
 import { DEFAULT_GUARDRAILS, type Guardrails } from "../src/engine/decide.js";
@@ -104,6 +105,10 @@ if (cmd === "adopt") {
   const r: any = await evmApprove(deps(), args[0], `owner ${u.me} (CLI)`);
   console.log(r.status, r.error ?? "");
   for (const s of r.exec?.steps ?? []) console.log(`  tx: ${s.name}: ${s.etherscan}`);
+  if (r.hcs) console.log(`  HCS #${r.hcs.sequence}: ${hashscanSdkTx(r.hcs.txId)}`);
+} else if (cmd === "resume") {
+  const r = await evmResume(deps());
+  console.log(`minted #${r.tokenId}: https://sepolia.etherscan.io/tx/${r.tx}`);
   if (r.hcs) console.log(`  HCS #${r.hcs.sequence}: ${hashscanSdkTx(r.hcs.txId)}`);
 } else if (cmd === "status") {
   const st = loadState<EvmKeeperState>(statePath);

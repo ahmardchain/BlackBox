@@ -35,6 +35,17 @@ const ROUTER02_ABI = [
 ];
 const ERC20_ABI = ["function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)", "function approve(address,uint256) returns (bool)", "function deposit() payable"];
 
+/**
+ * Send a contract write with 30% gas headroom over the node's estimate. Two of our Sepolia mints ran out of gas at exactly
+ * the estimate (txs 0x84cf3f… and 0x29a7ae…): initialising new ticks can cost more than the estimate predicted.
+ */
+export async function sendWithHeadroom(fn: ethers.BaseContractMethod, args: unknown[], overrides: Record<string, unknown> = {}) {
+  const est = await fn.estimateGas(...args, overrides);
+  const tx = await fn(...args, { ...overrides, gasLimit: (est * 13n) / 10n });
+  const rcpt = (await tx.wait())!;
+  return rcpt;
+}
+
 export class UniswapV3 {
   readonly provider: ethers.JsonRpcProvider;
   readonly wallet?: ethers.Wallet;
@@ -55,23 +66,24 @@ export class UniswapV3 {
     return { sqrtPriceX96: s.sqrtPriceX96 as bigint, tick: Number(s.tick), liquidity: liquidity as bigint, token0: token0 as string, token1: token1 as string, fee: Number(fee), tickSpacing: Number(spacing) };
   }
   erc20(addr: string) { return new ethers.Contract(addr, ERC20_ABI, this.wallet ?? this.provider); }
-  async wrapEth(wei: bigint) { return (await (await this.erc20(this.addrs.weth).deposit({ value: wei })).wait())!; }
+  async wrapEth(wei: bigint) { return sendWithHeadroom(this.erc20(this.addrs.weth).deposit, [], { value: wei }); }
   async ensureAllowance(token: string, spender: string, amount: bigint) {
     const t = this.erc20(token);
     if ((await t.allowance(this.me, spender)) >= amount) return undefined;
-    return (await (await t.approve(spender, ethers.MaxUint256)).wait())!;
+    return sendWithHeadroom(t.approve, [spender, ethers.MaxUint256]);
   }
   /** Swap through SwapRouter02; the output always goes to the owner. minOut = 0 is for the spike only. */
   async swapExactIn(tokenIn: string, tokenOut: string, fee: number, amountIn: bigint, minOut = 0n) {
     await this.ensureAllowance(tokenIn, this.addrs.swapRouter02, amountIn);
     const r = new ethers.Contract(this.addrs.swapRouter02, ROUTER02_ABI, this.wallet);
-    return (await (await r.exactInputSingle({ tokenIn, tokenOut, fee, recipient: this.me, amountIn, amountOutMinimum: minOut, sqrtPriceLimitX96: 0 })).wait())!;
+    return sendWithHeadroom(r.exactInputSingle, [{ tokenIn, tokenOut, fee, recipient: this.me, amountIn, amountOutMinimum: minOut, sqrtPriceLimitX96: 0 }]);
   }
   async mint(p: { token0: string; token1: string; fee: number; tickLower: number; tickUpper: number; amount0: bigint; amount1: bigint }) {
     await this.ensureAllowance(p.token0, this.addrs.npm, p.amount0);
     await this.ensureAllowance(p.token1, this.addrs.npm, p.amount1);
     const deadline = Math.floor(Date.now() / 1000) + 600;
-    const rcpt = (await (await this.npm.mint({ ...p, amount0Desired: p.amount0, amount1Desired: p.amount1, amount0Min: 0, amount1Min: 0, recipient: this.me, deadline })).wait())!;
+    const { amount0, amount1, ...rest } = p;
+    const rcpt = await sendWithHeadroom(this.npm.mint, [{ ...rest, amount0Desired: amount0, amount1Desired: amount1, amount0Min: 0, amount1Min: 0, recipient: this.me, deadline }]);
     const ev = rcpt.logs.map((l: ethers.Log) => { try { return this.npm.interface.parseLog(l); } catch { return null; } }).find((e: ethers.LogDescription | null) => e?.name === "IncreaseLiquidity");
     return { rcpt, tokenId: ev ? (ev.args.tokenId as bigint) : undefined };
   }
@@ -85,7 +97,7 @@ export class UniswapV3 {
       i.encodeFunctionData("decreaseLiquidity", [{ tokenId, liquidity, amount0Min: 0, amount1Min: 0, deadline }]),
       i.encodeFunctionData("collect", [{ tokenId, recipient: this.me, amount0Max: MAX, amount1Max: MAX }]),
     ];
-    return (await (await this.npm.multicall(data)).wait())!;
+    return sendWithHeadroom(this.npm.multicall, [data]);
   }
   /** Close a position in ONE tx: remove all liquidity, collect principal + fees to the owner, burn the empty NFT. */
   async closePosition(tokenId: bigint, liquidity: bigint) {
@@ -95,7 +107,7 @@ export class UniswapV3 {
       i.encodeFunctionData("collect", [{ tokenId, recipient: this.me, amount0Max: MAX, amount1Max: MAX }]),
       i.encodeFunctionData("burn", [tokenId]),
     ];
-    return (await (await this.npm.multicall(data)).wait())!;
+    return sendWithHeadroom(this.npm.multicall, [data]);
   }
   /** Fees owed right now (exact): static collect() as the owner. */
   async uncollected(tokenId: bigint) {

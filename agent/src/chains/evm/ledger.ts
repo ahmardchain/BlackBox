@@ -14,7 +14,7 @@ const add = (a: Raw2, b: Raw2): Raw2 => ({ amount0: a.amount0 + b.amount0, amoun
 
 /** All NPM events for one position since `fromBlock`, fetched in chunks the public RPC accepts. */
 export async function evmPositionEvents(u: UniswapV3, tokenId: bigint, fromBlock: number, chunk = 10_000): Promise<PositionEvents> {
-  const head = await u.provider.getBlockNumber();
+  const head = (await u.provider.getBlockNumber()) - 3;      // public RPC nodes behind a load balancer can lag the head by a block or two
   const topic1 = ethers.zeroPadValue(ethers.toBeHex(tokenId), 32);
   const topics0 = ["IncreaseLiquidity", "DecreaseLiquidity", "Collect"].map((k) => EV.getEvent(k)!.topicHash);
   const zero: Raw2 = { amount0: 0n, amount1: 0n };
