@@ -294,7 +294,7 @@ sequenceDiagram
   D->>O: Exact approval text (decision, action, position, keeper, topic)
   O->>C: 0-value tx to itself, data = approval text
   K->>C: Inbox finds it (mirror node on Hedera, block scan on Sepolia)
-  K->>K: Sender is the owner and the text matches; guard re-checks the decision
+  K->>K: Checks sender, exact text, guardrails
   K->>C: Execute the move (close, swap, mint or exit)
   K->>H: Record with status "executed", citing the approval tx
 ```
