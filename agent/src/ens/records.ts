@@ -4,7 +4,7 @@
 import "../net.js";
 
 export const MIRROR = process.env.HEDERA_MIRROR ?? "https://testnet.mirrornode.hedera.com";
-export const WEB = process.env.RK_WEB_URL ?? "https://rangekeeper-ruddy.vercel.app";
+export const WEB = process.env.RK_WEB_URL ?? "https://blackbox-keeper.vercel.app";
 export const PROTOCOLS = ["blackbox/1", "rangekeeper/1"];
 
 export interface KeeperInfo {

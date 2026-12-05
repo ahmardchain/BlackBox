@@ -10,35 +10,35 @@
   "registrar": "ENSv2 ETHRegistrar (Sepolia)",
   "records": {
     "keeper1.blackbox.eth": {
-      "tx": "0xb915d57c5cd545f8d5f8cdb4cf4ed03d4bc03aa5e140e9defd34ded7649fd7c4",
-      "at": "2026-12-05T10:01:14.019Z",
-      "position": "521"
+      "tx": "0x33950e0294f2f9b9f8a5058f54314642f74688cc67fa16806ecfad3207577c4c",
+      "at": "2026-12-05T10:40:14.116Z",
+      "position": "526"
     },
     "keeper2.blackbox.eth": {
-      "tx": "0x3d4082b1d54e08fad45eef7c29abf887fc68485c3ca1aced306b25b544f05424",
-      "at": "2026-12-05T10:01:27.654Z",
+      "tx": "0x83f1e69dde6ea4f0da2a7832681ea28b0e7a455e4e68855a9e74e8fb38353d38",
+      "at": "2026-12-05T10:40:27.765Z",
       "position": "235353"
     },
     "blackbox.eth": {
-      "tx": "0x284038123eb7480d31c786b2ba7804752ab70d86a63d1904e35d2977f4f7e38f",
-      "at": "2026-12-05T10:01:41.047Z"
+      "tx": "0x676e3758d0038b10097b64e9307570d542d1ebb7466b3784caf572ec6af8499a",
+      "at": "2026-12-05T10:40:41.356Z"
     }
   },
   "resolved": {
     "blackbox.eth": {
       "description": "Blackbox: AI keepers for concentrated-liquidity positions, with guardrails, owner approvals and a public decision log on Hedera.",
       "agent-context": "blackbox.eth names the Blackbox keepers. Each keeper has its own subname with ENSIP-26 agent records; the list is in blackbox.keepers.",
-      "agent-endpoint[web]": "https://rangekeeper-ruddy.vercel.app/dashboard",
+      "agent-endpoint[web]": "https://blackbox-keeper.vercel.app/dashboard",
       "blackbox.keepers": "keeper1.blackbox.eth,keeper2.blackbox.eth"
     },
     "keeper1.blackbox.eth": {
       "address": "0x2C49c9bB7162c42E57Dcf3F3E72e75B808b7dd33",
-      "description": "Blackbox keeper on Hedera testnet: SaucerSwap V2 USDC/WHBAR, position #521",
-      "agent-context": "keeper1.blackbox.eth is a Blackbox keeper: an AI agent that manages one concentrated-liquidity position on Hedera testnet (SaucerSwap V2).\nDeterministic rules pick which moves are allowed (HOLD, RECENTER, WIDEN, EXIT); an LLM (groq:openai/gpt-oss-120b) explains or chooses among them and never sets amounts.\nGuardrails: at most 3 moves per 24h; a move must be expected to gain at least $0.5 after costs; positions over $1000 are not touched; moves above $50 wait for the owner (owner wallet signature (EIP-191) verified by the keeper, or the owner CLI); exit if 15% behind holding.\nEvery decision is logged on Hedera Consensus Service topic 0.0.11735558 (record tag blackbox/1). Position, pool and owner are in this name's blackbox.* text records. Part of blackbox.eth.",
-      "agent-endpoint[web]": "https://rangekeeper-ruddy.vercel.app/dashboard?keeper=keeper1.blackbox.eth",
+      "description": "Blackbox keeper on Hedera testnet: SaucerSwap V2 USDC/WHBAR, position #526",
+      "agent-context": "keeper1.blackbox.eth is a Blackbox keeper: an AI agent that manages one concentrated-liquidity position on Hedera testnet (SaucerSwap V2).\nDeterministic rules pick which moves are allowed (HOLD, RECENTER, WIDEN, EXIT); an LLM (groq:openai/gpt-oss-120b) explains or chooses among them and never sets amounts.\nGuardrails: at most 3 moves per 24h; a move must be expected to gain at least $0.5 after costs; positions over $1000 are not touched; moves above $50 wait for the owner (owner wallet: a self-sent tx carrying the approval text (from the dashboard), an EIP-191 signature to the keeper, or the owner CLI); exit if 15% behind holding.\nEvery decision is logged on Hedera Consensus Service topic 0.0.11735558 (record tag blackbox/1). Position, pool and owner are in this name's blackbox.* text records. Part of blackbox.eth.",
+      "agent-endpoint[web]": "https://blackbox-keeper.vercel.app/dashboard?keeper=keeper1.blackbox.eth",
       "blackbox.chain": "hedera-testnet",
       "blackbox.pool": "0.0.9283328",
-      "blackbox.position": "521",
+      "blackbox.position": "526",
       "blackbox.hcsTopic": "0.0.11735558",
       "blackbox.owner": "0.0.11735189 (0x2C49c9bB7162c42E57Dcf3F3E72e75B808b7dd33)",
       "blackbox.guardrails": "{\"maxRebalancesPer24h\":3,\"minNetBenefitUsd\":0.5,\"maxPositionUsd\":1000,\"askAboveUsd\":50,\"maxLossVsHoldPct\":15}"
@@ -46,8 +46,8 @@
     "keeper2.blackbox.eth": {
       "address": "0x5Fd947F862829B993b5C32A8C90A9587F72b3bEe",
       "description": "Blackbox keeper on Ethereum Sepolia: Uniswap v3 USDC/WETH 0.05%, position #235353",
-      "agent-context": "keeper2.blackbox.eth is a Blackbox keeper: an AI agent that manages one concentrated-liquidity position on Ethereum Sepolia (Uniswap v3).\nDeterministic rules pick which moves are allowed (HOLD, RECENTER, WIDEN, EXIT); an LLM (groq:openai/gpt-oss-120b) explains or chooses among them and never sets amounts.\nGuardrails: at most 3 moves per 24h; a move must be expected to gain at least $0.5 after costs; positions over $1000 are not touched; moves above $500 wait for the owner (owner CLI on the keeper host); exit if 15% behind holding.\nEvery decision is logged on Hedera Consensus Service topic 0.0.11735558 (record tag blackbox/1). Position, pool and owner are in this name's blackbox.* text records. Part of blackbox.eth.",
-      "agent-endpoint[web]": "https://rangekeeper-ruddy.vercel.app/dashboard?keeper=keeper2.blackbox.eth",
+      "agent-context": "keeper2.blackbox.eth is a Blackbox keeper: an AI agent that manages one concentrated-liquidity position on Ethereum Sepolia (Uniswap v3).\nDeterministic rules pick which moves are allowed (HOLD, RECENTER, WIDEN, EXIT); an LLM (groq:openai/gpt-oss-120b) explains or chooses among them and never sets amounts.\nGuardrails: at most 3 moves per 24h; a move must be expected to gain at least $0.5 after costs; positions over $1000 are not touched; moves above $500 wait for the owner (owner wallet: a self-sent tx carrying the approval text (from the dashboard), or the owner CLI); exit if 15% behind holding.\nEvery decision is logged on Hedera Consensus Service topic 0.0.11735558 (record tag blackbox/1). Position, pool and owner are in this name's blackbox.* text records. Part of blackbox.eth.",
+      "agent-endpoint[web]": "https://blackbox-keeper.vercel.app/dashboard?keeper=keeper2.blackbox.eth",
       "blackbox.chain": "sepolia",
       "blackbox.pool": "0x3289680dD4d6C10bb19b899729cda5eEF58AEfF1",
       "blackbox.position": "235353",
