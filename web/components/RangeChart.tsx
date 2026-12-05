@@ -2,6 +2,7 @@
 // HBAR price (from the pool) over time, with the keeper's range as a shaded band. One series, so no legend: the title names it.
 // Points are the keeper's own HCS decision records plus the live pool price; executed moves are marked and labelled.
 import { useMemo, useRef, useState } from "react";
+import { useMounted } from "@/lib/utils";
 import { tickToHbarUsd, type DecisionRecord } from "@/lib/feed";
 
 interface Pt { at: number; tick: number; range: [number, number]; rec?: DecisionRecord }
@@ -16,6 +17,7 @@ export default function RangeChart({ decisions, live }: { decisions: DecisionRec
     if (live && p.length) p.push({ at: live.at, tick: live.tick, range: p[p.length - 1].range });
     return p;
   }, [decisions, live]);
+  const mounted = useMounted();
   const [hover, setHover] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
 
@@ -69,7 +71,7 @@ export default function RangeChart({ decisions, live }: { decisions: DecisionRec
           </g>
         ))}
         <circle cx={x(t1)} cy={y(tickToHbarUsd(pts[pts.length - 1].tick))} r={4} fill="var(--series-1)" />
-        <text x={M.l} y={H - 8} fontSize={11} fill="var(--text-secondary)">{fmtTime(t0)}</text>
+        <text x={M.l} y={H - 8} fontSize={11} fill="var(--text-secondary)">{mounted ? fmtTime(t0) : ""}</text>
         <text x={W - M.r} y={H - 8} textAnchor="end" fontSize={11} fill="var(--text-secondary)">now</text>
         {h && <line x1={x(h.at)} x2={x(h.at)} y1={M.t} y2={H - M.b} stroke="var(--text-secondary)" strokeDasharray="3 3" strokeWidth={1} />}
         {h && <circle cx={x(h.at)} cy={y(tickToHbarUsd(h.tick))} r={5} fill="var(--surface-1)" stroke="var(--series-1)" strokeWidth={2} />}

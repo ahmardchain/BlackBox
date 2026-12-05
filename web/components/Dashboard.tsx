@@ -5,6 +5,7 @@ import RangeChart from "./RangeChart";
 import DecisionLog from "./DecisionLog";
 import ApprovalCard, { type KeeperPending } from "./ApprovalCard";
 import Hero from "./Hero";
+import Workflow from "./Workflow";
 
 interface KeeperStatus { pending: KeeperPending | null; owner: { accountId: string; evm: string } }
 
@@ -12,6 +13,7 @@ export default function Dashboard({ initial }: { initial: Feed | null }) {
   const [feed, setFeed] = useState<Feed | null>(initial);
   const [err, setErr] = useState<string | null>(null);
   const [keeper, setKeeper] = useState<KeeperStatus | null>(null);
+  const [selected, setSelected] = useState<number | null>(null);   // HCS seq of the decision shown in the workflow; null = latest
 
   useEffect(() => {
     let stop = false;
@@ -42,6 +44,11 @@ export default function Dashboard({ initial }: { initial: Feed | null }) {
   const request = openRequest(feed);
   const g = feed.config?.guardrails;
   const owner = feed.config?.owner ?? keeper?.owner;
+  const shown = feed.decisions.find((d) => d.seq === selected) ?? latest;
+  const pick = (seq: number) => {
+    setSelected(seq === latest?.seq ? null : seq);
+    document.getElementById("workflow")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const guardrails: [string, string][] = g ? [
     [`${g.maxRebalancesPer24h}`, "moves per 24 hours at most"],
     [`$${g.minNetBenefitUsd.toFixed(2)}`, "minimum expected gain over doing nothing"],
@@ -62,6 +69,12 @@ export default function Dashboard({ initial }: { initial: Feed | null }) {
           <ApprovalCard request={request} pending={keeper?.pending ?? null} ownerEvm={owner?.evm} keeperReachable={!!keeper} />
         )}
 
+        {shown && (
+          <section id="workflow" className="card scroll-mt-6 p-5">
+            <Workflow decision={shown} config={feed.config} isLatest={shown === latest} />
+          </section>
+        )}
+
         <section className="card p-5">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold">HBAR price and the keeper's range</h2>
@@ -74,7 +87,7 @@ export default function Dashboard({ initial }: { initial: Feed | null }) {
           <section id="log" className="card scroll-mt-6 p-5">
             <h2 className="text-lg font-semibold">What the keeper decided, and why</h2>
             <p className="mb-2 text-xs muted">Newest first. Each entry is a message on Hedera's consensus service that only the keeper can post.</p>
-            <DecisionLog decisions={feed.decisions} />
+            <DecisionLog decisions={feed.decisions} selectedSeq={shown?.seq} onSelect={pick} />
           </section>
           <aside id="guardrails" className="card h-fit scroll-mt-6 p-5 text-sm">
             <h2 className="text-lg font-semibold">Your guardrails</h2>

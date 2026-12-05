@@ -4,6 +4,7 @@ import { TextShimmer } from "./ui/text-shimmer";
 import { NumberTicker } from "./ui/number-ticker";
 import { InteractiveHoverButton } from "./ui/interactive-hover-button";
 import { hashscan } from "@/lib/feed";
+import { useMounted } from "@/lib/utils";
 
 export interface HeroProps {
   agent: string; topic: string; pos?: string; online: boolean;
@@ -17,6 +18,7 @@ const ago = (s?: number) => {
 };
 
 export default function Hero(p: HeroProps) {
+  const mounted = useMounted();
   return (
     <BackgroundPaths className="min-h-[640px] items-stretch bg-transparent dark:bg-transparent text-emerald-300/80 dark:text-emerald-300/80" count={48} angle={-6} speed={0.6}>
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col px-5 text-zinc-50 sm:px-8">
@@ -37,7 +39,7 @@ export default function Hero(p: HeroProps) {
             <span className={`h-1.5 w-1.5 rounded-full ${p.online ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"}`} />
             {p.online
               ? <TextShimmer as="span" duration={2.4} className="[--base-color:#71717a] [--base-gradient-color:#ecfdf5]">{`${p.agent} is watching position #${p.pos ?? "?"}`}</TextShimmer>
-              : <span className="text-zinc-400">{p.agent} · keeper offline · last logged decision {ago(p.lastCheck)}</span>}
+              : <span className="text-zinc-400">{p.agent} · keeper offline · last logged decision {mounted ? ago(p.lastCheck) : ""}</span>}
           </div>
           <h1 className="max-w-3xl text-balance text-5xl font-semibold tracking-tight text-zinc-50 sm:text-6xl">
             Your liquidity, <span className="bg-gradient-to-r from-emerald-300 to-sky-400 bg-clip-text text-transparent">kept in range.</span>
