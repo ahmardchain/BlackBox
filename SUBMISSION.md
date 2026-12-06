@@ -12,7 +12,7 @@ Classic, "From Scratch". Built solo.
 
 ## Short description (≤ 100 characters)
 
-An AI agent that manages your concentrated-liquidity LP position, with every decision recorded on Hedera.
+An AI agent that manages your concentrated-liquidity LP position and logs every decision on Hedera.
 
 ## Description
 
