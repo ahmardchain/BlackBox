@@ -9,7 +9,7 @@ It keeps your position earning, moves it only when moving pays, and shows you wh
 *A black box is a flight recorder. Every decision this agent makes is recorded on Hedera.*
 
 [![Live App](https://img.shields.io/badge/Live_App-blackbox--keeper.vercel.app-111111?style=for-the-badge&logo=vercel&logoColor=white)](https://blackbox-keeper.vercel.app/dashboard?keeper=keeper1.blackbox.eth)
-[![Demo Video](https://img.shields.io/badge/Demo_Video-coming_soon-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](#-demo)
+[![Demo Video](https://img.shields.io/badge/Demo_Video-watch_on_YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/-wD4tMD0ADM)
 [![X](https://img.shields.io/badge/X-@ahmardchain-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/ahmardchain)
 
 [![CI](https://github.com/ahmardchain/BlackBox/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmardchain/BlackBox/actions/workflows/ci.yml)
@@ -25,7 +25,7 @@ It keeps your position earning, moves it only when moving pays, and shows you wh
 | | |
 |---|---|
 | **Live demo** | Hedera keeper: https://blackbox-keeper.vercel.app/dashboard?keeper=keeper1.blackbox.eth <br> Sepolia keeper: https://blackbox-keeper.vercel.app/dashboard?keeper=keeper2.blackbox.eth |
-| **Demo video** | _Link added after recording_ (script: [`DEMO-SCRIPT.md`](DEMO-SCRIPT.md)) |
+| **Demo video** | https://youtu.be/-wD4tMD0ADM |
 | **X post** | _Link added after posting_ (drafts: [`X-POST.md`](X-POST.md)) |
 | **Source** | https://github.com/ahmardchain/BlackBox |
 | **Decision log (HCS)** | Topic [0.0.11735558](https://hashscan.io/testnet/topic/0.0.11735558) on Hedera testnet |
@@ -56,9 +56,9 @@ Formerly named Rangekeeper (the repo and first log records still use that name i
 
 ## 🎬 Demo
 
-<a href="#-demo"><img src="docs/demo-thumbnail.jpg" alt="Blackbox demo video (link added after recording)" width="720"></a>
+<a href="https://youtu.be/-wD4tMD0ADM"><img src="docs/demo-thumbnail.jpg" alt="Watch the Blackbox demo video on YouTube" width="720"></a>
 
-_The video link is added after recording. Script: [`DEMO-SCRIPT.md`](DEMO-SCRIPT.md)._
+**[▶ Watch the demo on YouTube](https://youtu.be/-wD4tMD0ADM)**
 
 ### For judges: start here
 
@@ -443,7 +443,7 @@ Honest list of what isn't done or isn't perfect:
 |---|---|---|
 | **Hedera:** AI agent decides and executes at least one DeFi action on Hedera testnet | ✅ | WIDEN and two EXITs on SaucerSwap V2 ([Live proof](#-live-proof)) |
 | **Hedera:** public repo with README covering setup, architecture and how the agent decides | ✅ | [Getting started](#-getting-started), [Architecture](#-architecture), [How the agent decides](#-how-the-agent-decides) |
-| **Hedera:** demo video (≤5 min) showing a decision and the action | ⏳ | Recorded by the builder; link added above ([script](DEMO-SCRIPT.md)) |
+| **Hedera:** demo video (≤5 min) showing a decision and the action | ✅ | [Demo video](https://youtu.be/-wD4tMD0ADM) |
 | **Hedera bonus:** reacts to live data | ✅ | Pool ticks, swap logs, measured gas, mirror node exchange rate ([How Hedera is used](#-how-hedera-is-used)) |
 | **Hedera bonus:** guardrails and human approval for large moves | ✅ | [`guard.ts`](agent/src/keeper/guard.ts), Agent Kit policy, owner approval by wallet tx ([example](https://hashscan.io/testnet/transaction/0xde31b8212cc510f80928dc53693aa9e8a44942ec250e34cffd6ec4feebe31f36)) |
 | **Hedera bonus:** decision audit trail on HCS | ✅ | Topic [0.0.11735558](https://hashscan.io/testnet/topic/0.0.11735558), keeper-only submit key, public corrections |
@@ -456,7 +456,7 @@ Honest list of what isn't done or isn't perfect:
 | **ENS:** names registered on Sepolia and resolving | ✅ | `blackbox.eth`, `keeper1.blackbox.eth`, `keeper2.blackbox.eth` ([`docs/ens.json`](docs/ens.json)) |
 | **ENS:** no hard-coded values | ✅ | Records are written from keeper state and HCS config; the web reads them from ENS (fallback defaults noted in [Limits](#-limits)) |
 | **ENS:** link to a working live demo | ✅ | https://blackbox-keeper.vercel.app/dashboard?keeper=keeper2.blackbox.eth |
-| **ETHGlobal:** demo video, 2–4 min, the builder's own voice | ⏳ | Recorded by the builder ([script](DEMO-SCRIPT.md)) |
+| **ETHGlobal:** demo video, 2–4 min, the builder's own voice | ✅ | [Demo video](https://youtu.be/-wD4tMD0ADM) |
 | **ETHGlobal:** commit history, small commits from the start | ✅ | [Commit history](https://github.com/ahmardchain/BlackBox/commits/main), [`CHANGELOG.md`](CHANGELOG.md) |
 | **ETHGlobal:** AI-tool use documented, spec committed | ✅ | [AI-tool usage](#-ai-tool-usage), [`docs/build-prompt.md`](docs/build-prompt.md) |
 | **ETHGlobal:** Classic "From Scratch" | ✅ | [From Scratch statement](#from-scratch-track) |
